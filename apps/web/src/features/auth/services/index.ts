@@ -14,7 +14,7 @@ import type {
  * POST /api/auth/register
  */
 export async function registerUser(payload: RegisterPayload): Promise<RegisterResponse> {
-  return apiFetch<RegisterResponse>('/api/auth/register', {
+  return apiFetch<RegisterResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       name: payload.name.trim(),
@@ -29,7 +29,7 @@ export async function registerUser(payload: RegisterPayload): Promise<RegisterRe
  * POST /api/auth/login
  */
 export async function loginUser(payload: LoginPayload): Promise<LoginResponse> {
-  return apiFetch<LoginResponse>('/api/auth/login', {
+  return apiFetch<LoginResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({
       email: payload.email.trim(),
@@ -43,7 +43,7 @@ export async function loginUser(payload: LoginPayload): Promise<LoginResponse> {
  * GET /api/protected
  */
 export async function getProtected(): Promise<ProtectedResponse> {
-  return apiFetch<ProtectedResponse>('/api/protected', {
+  return apiFetch<ProtectedResponse>('/protected', {
     method: 'GET',
   })
 }
@@ -53,7 +53,7 @@ export async function getProtected(): Promise<ProtectedResponse> {
  * POST /api/auth/refresh
  */
 export async function refreshAccessToken(refreshToken: string): Promise<RefreshResponse> {
-  return apiFetch<RefreshResponse>('/api/auth/refresh', {
+  return apiFetch<RefreshResponse>('/auth/refresh', {
     method: 'POST',
     body: JSON.stringify({ refreshToken }),
   })
@@ -64,7 +64,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<RefreshR
  * POST /api/auth/logout
  */
 export async function logoutUser(refreshToken: string): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>('/api/auth/logout', {
+  return apiFetch<{ message: string }>('/auth/logout', {
     method: 'POST',
     body: JSON.stringify({ refreshToken }),
   })
