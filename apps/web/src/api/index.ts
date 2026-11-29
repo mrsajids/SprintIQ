@@ -6,7 +6,9 @@ import {
   clearAuthSession,
 } from '@/features/auth/utils/token'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? '/api'
 
 export interface ApiErrorResponse {
   message?: string
@@ -49,7 +51,11 @@ export async function apiFetch<T>(
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
+  // const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
+  const url = path.startsWith('http')
+    ? path
+    : `${API_BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`
+
 
   let response: Response
   try {
@@ -83,7 +89,7 @@ export async function apiFetch<T>(
     if (!isRefreshing) {
       isRefreshing = true
       try {
-        const refreshRes = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
