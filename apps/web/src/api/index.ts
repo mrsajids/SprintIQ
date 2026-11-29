@@ -1,4 +1,5 @@
 // API client instances, interceptors, and shared request/response types.
+import { config } from '@/config'
 import {
   getStoredAccessToken,
   getStoredRefreshToken,
@@ -6,9 +7,15 @@ import {
   clearAuthSession,
 } from '@/features/auth/utils/token'
 
-// export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
-export const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? '/api'
+export const API_BASE_URL = config.apiUrl
+
+function buildApiUrl(path: string): string {
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path
+  }
+  const normalizedPath = path.replace(/^\/+/, '')
+  return `${API_BASE_URL.replace(/\/+$/, '')}/${normalizedPath}`
+}
 
 export interface ApiErrorResponse {
   message?: string
@@ -36,6 +43,11 @@ function onRefreshed(token: string) {
   refreshSubscribers = []
 }
 
+/**
+ * Standardized API fetch wrapper.
+ * Pass endpoint paths without the `/api` prefix (e.g. `apiFetch('/auth/login')`,
+ * `apiFetch('/users')`, `apiFetch('/projects')`).
+ */
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -51,10 +63,7 @@ export async function apiFetch<T>(
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  // const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
-  const url = path.startsWith('http')
-    ? path
-    : `${API_BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`
+  const url = buildApiUrl(path)
 
 
   let response: Response
@@ -89,7 +98,7 @@ export async function apiFetch<T>(
     if (!isRefreshing) {
       isRefreshing = true
       try {
-        const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        const refreshRes = await fetch(buildApiUrl('/auth/refresh'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
