@@ -1,6 +1,6 @@
 # 🚀 SprintIQ
 
-### AI-powered project management for software teams.
+### AI-powered project management for software teams. 
 
 **SprintIQ** is a modern, AI-powered software development workspace designed to help engineering teams manage the entire software delivery lifecycle in one place. 
 
