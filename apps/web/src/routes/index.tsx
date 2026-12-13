@@ -4,6 +4,7 @@ import LandingPage from '@/pages/LandingPage'
 import HomePage from '@/pages/HomePage'
 import LoginPage from '@/pages/LoginPage'
 import SignupPage from '@/pages/SignupPage'
+import ProjectBoardPage from '@/pages/ProjectBoardPage'
 
 export const router = createBrowserRouter([
   {
@@ -29,6 +30,10 @@ export const router = createBrowserRouter([
       {
         path: '/dashboard',
         element: <HomePage />,
+      },
+      {
+        path: '/projects/:projectId',
+        element: <ProjectBoardPage />,
       },
     ],
   },

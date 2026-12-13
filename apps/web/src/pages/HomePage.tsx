@@ -246,9 +246,7 @@ export default function HomePage() {
             workspaceName={activeWorkspace.name}
             onOpenCreate={() => setIsCreateProjectOpen(true)}
             onSelectProject={(project) => {
-              toast.info(`Selected "${project.name}"`, {
-                description: 'Kanban board view is coming next in Milestone 09.',
-              })
+              navigate(`/projects/${project.id}`, { state: { project } })
             }}
           />
         )}
