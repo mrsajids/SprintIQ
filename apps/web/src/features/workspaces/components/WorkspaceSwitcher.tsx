@@ -1,5 +1,13 @@
 import { Building2, Plus, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { WorkspaceSummary } from '../types'
 
 interface WorkspaceSwitcherProps {
@@ -21,26 +29,30 @@ export function WorkspaceSwitcher({
 }: WorkspaceSwitcherProps) {
   return (
     <div className="flex items-center gap-2">
-      <div className="relative flex items-center">
-        <Building2 className="w-3.5 h-3.5 text-primary absolute left-2.5 pointer-events-none" />
-        <select
-          aria-label="Select workspace"
-          value={activeWorkspaceId ?? ''}
-          onChange={(e) => onSelectWorkspace(e.target.value)}
-          disabled={isLoading || workspaces.length === 0}
-          className="h-8 pl-8 pr-7 rounded-md border border-border bg-card text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 cursor-pointer"
-        >
-          {workspaces.length === 0 ? (
-            <option value="">No workspaces</option>
-          ) : (
-            workspaces.map((ws) => (
-              <option key={ws.id} value={ws.id}>
-                {ws.name} ({ws.role})
-              </option>
-            ))
-          )}
-        </select>
-      </div>
+      <Select
+        value={activeWorkspaceId ?? undefined}
+        onValueChange={onSelectWorkspace}
+        disabled={isLoading || workspaces.length === 0}
+      >
+        <SelectTrigger size="sm" aria-label="Select workspace" className="min-w-[180px] bg-card font-semibold">
+          <div className="flex items-center gap-2 truncate">
+            <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />
+            <SelectValue placeholder={workspaces.length === 0 ? 'No workspaces' : 'Select workspace'} />
+          </div>
+        </SelectTrigger>
+        <SelectContent>
+          {workspaces.map((ws) => (
+            <SelectItem key={ws.id} value={ws.id}>
+              <span className="flex items-center justify-between gap-2 w-full">
+                <span>{ws.name}</span>
+                <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">
+                  {ws.role}
+                </Badge>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       <Button
         variant="outline"

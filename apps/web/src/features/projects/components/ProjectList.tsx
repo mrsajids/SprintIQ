@@ -92,7 +92,7 @@ export function ProjectList({
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-0 flex items-center justify-between text-xs text-primary font-medium">
-                <span>Open Board (Milestone 09)</span>
+                <span>Open Board</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </CardContent>
             </Card>

@@ -83,6 +83,35 @@ export async function createSprint(
     return sprint;
 }
 
+export async function getProjectSprints(userId: string, projectId: string) {
+    const project = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: { id: true, workspaceId: true },
+    });
+
+    if (!project) {
+        throw new Error("Project not found");
+    }
+
+    const membership = await prisma.workspaceMember.findUnique({
+        where: {
+            userId_workspaceId: {
+                userId,
+                workspaceId: project.workspaceId,
+            },
+        },
+    });
+
+    if (!membership) {
+        throw new Error("You are not a member of this workspace");
+    }
+
+    return prisma.sprint.findMany({
+        where: { projectId: project.id },
+        orderBy: { createdAt: "desc" },
+    });
+}
+
 export async function updateSprint(
     userId: string,
     sprintId: string,
