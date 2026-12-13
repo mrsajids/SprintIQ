@@ -2,11 +2,13 @@ import { useState, type DragEvent } from 'react'
 import { GripVertical, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import type { Sprint } from '@/features/sprints'
 import { KANBAN_COLUMNS } from '../constants'
 import type { ProjectBoard, Task, TaskStatus } from '../types'
 
 interface KanbanBoardProps {
   board: ProjectBoard
+  sprints?: Sprint[]
   onMoveTask: (taskId: string, fromStatus: TaskStatus, toStatus: TaskStatus) => void
   onSelectTask: (task: Task) => void
   onOpenCreateTask: () => void
@@ -14,10 +16,12 @@ interface KanbanBoardProps {
 
 export function KanbanBoard({
   board,
+  sprints = [],
   onMoveTask,
   onSelectTask,
   onOpenCreateTask,
 }: KanbanBoardProps) {
+  const sprintNameById = new Map(sprints.map((s) => [s.id, s.name]))
   const [draggedTask, setDraggedTask] = useState<{
     id: string
     fromStatus: TaskStatus
@@ -131,8 +135,8 @@ export function KanbanBoard({
                     <div className="flex items-center justify-between mt-3 pt-2 border-t border-border/50 text-[10px] font-mono text-muted-foreground">
                       <span>{task.id.slice(0, 8)}</span>
                       {task.sprintId && (
-                        <Badge variant="outline" className="text-[10px] py-0 px-1.5">
-                          Sprint
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 max-w-[140px] truncate">
+                          {sprintNameById.get(task.sprintId) ?? 'Sprint'}
                         </Badge>
                       )}
                     </div>

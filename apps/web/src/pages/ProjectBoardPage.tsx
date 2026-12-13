@@ -1,9 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, KanbanSquare, Loader2, LogOut, Plus } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarRange,
+  Filter,
+  KanbanSquare,
+  Loader2,
+  LogOut,
+  Plus,
+} from 'lucide-react'
 import { useAuth } from '@/features/auth'
 import type { Project } from '@/features/projects'
+import {
+  CreateSprintDialog,
+  getProjectSprints,
+  type Sprint,
+} from '@/features/sprints'
 import {
   CreateTaskDialog,
   KanbanBoard,
@@ -17,12 +30,26 @@ import {
 import { SprintIQLogo } from '@/components/common/SprintIQLogo'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const EMPTY_BOARD: ProjectBoard = {
   TODO: [],
   IN_PROGRESS: [],
   IN_REVIEW: [],
   DONE: [],
+}
+
+function filterTasksBySprint(tasks: Task[], sprintFilter: string): Task[] {
+  if (sprintFilter === 'ALL') return tasks
+  if (sprintFilter === 'BACKLOG') return tasks.filter((t) => !t.sprintId)
+  return tasks.filter((t) => t.sprintId === sprintFilter)
 }
 
 export default function ProjectBoardPage() {
@@ -34,10 +61,13 @@ export default function ProjectBoardPage() {
   const projectFromState = (location.state as { project?: Project } | null)?.project
 
   const [board, setBoard] = useState<ProjectBoard>(EMPTY_BOARD)
+  const [sprints, setSprints] = useState<Sprint[]>([])
+  const [sprintFilter, setSprintFilter] = useState<string>('ALL')
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false)
+  const [isCreateSprintOpen, setIsCreateSprintOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -45,10 +75,11 @@ export default function ProjectBoardPage() {
     if (!projectId) return
     let cancelled = false
 
-    getProjectBoard(projectId)
-      .then((data) => {
+    Promise.all([getProjectBoard(projectId), getProjectSprints(projectId)])
+      .then(([boardData, sprintList]) => {
         if (!cancelled) {
-          setBoard(data)
+          setBoard(boardData)
+          setSprints(sprintList)
           setError(null)
         }
       })
@@ -67,11 +98,25 @@ export default function ProjectBoardPage() {
     }
   }, [projectId])
 
+  const filteredBoard = useMemo<ProjectBoard>(
+    () => ({
+      TODO: filterTasksBySprint(board.TODO, sprintFilter),
+      IN_PROGRESS: filterTasksBySprint(board.IN_PROGRESS, sprintFilter),
+      IN_REVIEW: filterTasksBySprint(board.IN_REVIEW, sprintFilter),
+      DONE: filterTasksBySprint(board.DONE, sprintFilter),
+    }),
+    [board, sprintFilter]
+  )
+
   const handleTaskCreated = (task: Task) => {
     setBoard((prev) => ({
       ...prev,
       [task.status]: [...prev[task.status], task],
     }))
+  }
+
+  const handleSprintCreated = (sprint: Sprint) => {
+    setSprints((prev) => [sprint, ...prev])
   }
 
   const handleTaskUpdated = (updatedTask: Task, previousStatus: TaskStatus) => {
@@ -106,7 +151,6 @@ export default function ProjectBoardPage() {
 
     const previousBoard = board
 
-    // Optimistic update
     setBoard((prev) => ({
       ...prev,
       [fromStatus]: prev[fromStatus].filter((t) => t.id !== taskId),
@@ -116,7 +160,6 @@ export default function ProjectBoardPage() {
     try {
       await updateTask(taskId, { status: toStatus })
     } catch (err) {
-      // Rollback on failure
       setBoard(previousBoard)
       const message = err instanceof Error ? err.message : 'Failed to move task'
       toast.error('Move Failed', { description: message })
@@ -133,11 +176,11 @@ export default function ProjectBoardPage() {
     }
   }
 
-  const totalTasks =
-    board.TODO.length +
-    board.IN_PROGRESS.length +
-    board.IN_REVIEW.length +
-    board.DONE.length
+  const visibleTasksCount =
+    filteredBoard.TODO.length +
+    filteredBoard.IN_PROGRESS.length +
+    filteredBoard.IN_REVIEW.length +
+    filteredBoard.DONE.length
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col justify-between">
@@ -154,10 +197,20 @@ export default function ProjectBoardPage() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCreateSprintOpen(true)}
+              disabled={!projectId}
+              className="text-xs font-medium gap-1.5 cursor-pointer"
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">New Sprint</span>
+            </Button>
             <Button
               size="sm"
-              onClick={() => setIsCreateOpen(true)}
+              onClick={() => setIsCreateTaskOpen(true)}
               disabled={!projectId}
               className="text-xs font-semibold gap-1.5 cursor-pointer"
             >
@@ -180,7 +233,7 @@ export default function ProjectBoardPage() {
       </header>
 
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex-1 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-primary mb-1">
               <KanbanSquare className="w-4 h-4" />
@@ -196,8 +249,29 @@ export default function ProjectBoardPage() {
             )}
           </div>
 
-          <div className="text-xs text-muted-foreground font-mono">
-            {totalTasks} {totalTasks === 1 ? 'task' : 'tasks'} total
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={sprintFilter} onValueChange={setSprintFilter}>
+              <SelectTrigger size="sm" aria-label="Filter board by sprint" className="min-w-[190px] bg-card font-medium">
+                <div className="flex items-center gap-2 truncate">
+                  <Filter className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <SelectValue placeholder="Filter by sprint" />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Sprints ({sprints.length})</SelectItem>
+                <SelectItem value="BACKLOG">Backlog (No Sprint)</SelectItem>
+                {sprints.length > 0 && <SelectSeparator />}
+                {sprints.map((sprint) => (
+                  <SelectItem key={sprint.id} value={sprint.id}>
+                    {sprint.name} ({sprint.status})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <span className="text-xs text-muted-foreground font-mono">
+              {visibleTasksCount} {visibleTasksCount === 1 ? 'task' : 'tasks'}
+            </span>
           </div>
         </div>
 
@@ -217,25 +291,35 @@ export default function ProjectBoardPage() {
           </div>
         ) : (
           <KanbanBoard
-            board={board}
+            board={filteredBoard}
+            sprints={sprints}
             onMoveTask={handleMoveTask}
             onSelectTask={(task) => setSelectedTask(task)}
-            onOpenCreateTask={() => setIsCreateOpen(true)}
+            onOpenCreateTask={() => setIsCreateTaskOpen(true)}
           />
         )}
       </main>
 
       {projectId && (
-        <CreateTaskDialog
-          open={isCreateOpen}
-          onOpenChange={setIsCreateOpen}
-          projectId={projectId}
-          onCreated={handleTaskCreated}
-        />
+        <>
+          <CreateTaskDialog
+            open={isCreateTaskOpen}
+            onOpenChange={setIsCreateTaskOpen}
+            projectId={projectId}
+            onCreated={handleTaskCreated}
+          />
+          <CreateSprintDialog
+            open={isCreateSprintOpen}
+            onOpenChange={setIsCreateSprintOpen}
+            projectId={projectId}
+            onCreated={handleSprintCreated}
+          />
+        </>
       )}
 
       <TaskDetailDialog
         task={selectedTask}
+        sprints={sprints}
         open={selectedTask !== null}
         onOpenChange={(open) => {
           if (!open) setSelectedTask(null)
@@ -244,7 +328,7 @@ export default function ProjectBoardPage() {
       />
 
       <footer className="border-t border-border/60 py-6 text-center text-xs text-muted-foreground">
-        <p>SprintIQ &middot; Phase 1 &mdash; Kanban Board</p>
+        <p>SprintIQ &middot; Phase 1 &mdash; Kanban &amp; Sprint Management</p>
       </footer>
     </div>
   )

@@ -12,12 +12,22 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import type { Sprint } from '@/features/sprints'
 import { KANBAN_COLUMNS } from '../constants'
 import { updateTask } from '../services'
 import type { Task, TaskStatus } from '../types'
 
 interface TaskDetailDialogProps {
   task: Task | null
+  sprints?: Sprint[]
   open: boolean
   onOpenChange: (open: boolean) => void
   onUpdated: (updatedTask: Task, previousStatus: TaskStatus) => void
@@ -25,6 +35,7 @@ interface TaskDetailDialogProps {
 
 export function TaskDetailDialog({
   task,
+  sprints = [],
   open,
   onOpenChange,
   onUpdated,
@@ -32,6 +43,7 @@ export function TaskDetailDialog({
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'TODO')
+  const [sprintId, setSprintId] = useState<string>(task?.sprintId ?? '')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -42,6 +54,7 @@ export function TaskDetailDialog({
     setTitle(task.title)
     setDescription(task.description ?? '')
     setStatus(task.status)
+    setSprintId(task.sprintId ?? '')
     setError(null)
   }
 
@@ -62,6 +75,7 @@ export function TaskDetailDialog({
         title: trimmedTitle,
         description: description.trim() || null,
         status,
+        sprintId: sprintId || null,
       })
       toast.success('Task updated')
       onOpenChange(false)
@@ -102,21 +116,51 @@ export function TaskDetailDialog({
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-task-status">Status</Label>
-            <select
-              id="edit-task-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TaskStatus)}
-              disabled={isSubmitting}
-              className="w-full h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-            >
-              {KANBAN_COLUMNS.map((col) => (
-                <option key={col.status} value={col.status}>
-                  {col.label}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="edit-task-status">Status</Label>
+              <Select
+                value={status}
+                onValueChange={(val) => setStatus(val as TaskStatus)}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger id="edit-task-status" className="w-full">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {KANBAN_COLUMNS.map((col) => (
+                    <SelectItem key={col.status} value={col.status}>
+                      <span className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${col.dotClass}`} />
+                        <span>{col.label}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-task-sprint">Sprint</Label>
+              <Select
+                value={sprintId || '__NONE__'}
+                onValueChange={(val) => setSprintId(val === '__NONE__' ? '' : val)}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger id="edit-task-sprint" className="w-full">
+                  <SelectValue placeholder="No Sprint (Backlog)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__NONE__">No Sprint (Backlog)</SelectItem>
+                  {sprints.length > 0 && <SelectSeparator />}
+                  {sprints.map((sprint) => (
+                    <SelectItem key={sprint.id} value={sprint.id}>
+                      {sprint.name} ({sprint.status})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-2">
