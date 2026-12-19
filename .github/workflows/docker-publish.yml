@@ -1,53 +1,117 @@
 
-name: SprintIQ Docker Publish
+name: SprintIQ CI/CD
 
 on:
   push:
     branches:
       - main
-      - dev
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
+# Prevent overlapping production deployments.
+concurrency:
+  group: sprintiq-production
+  cancel-in-progress: false
+
 jobs:
-  docker:
-    name: Build and Push Docker Images
+  build:
+    name: Build and Push Images
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to GitHub Container Registry
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set image names
+      - name: Set image owner
         id: image
         run: |
-          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+          echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push API
+      - name: Build and Push API
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/api/Dockerfile
           push: true
-          tags: ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-api:latest
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-api:${{ github.sha }}
+            ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-api:latest
 
-      - name: Build and push Web
+      - name: Build and Push Web
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/web/Dockerfile
           push: true
-          tags: ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-web:latest
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-web:${{ github.sha }}
+            ghcr.io/${{ steps.image.outputs.owner }}/sprintiq-web:latest
+
+  deploy:
+    name: Deploy to AWS EC2
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Deploy application
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: IMAGE_TAG
+          command_timeout: 5m
+          script: |
+            set -eu
+
+            cd /home/ubuntu/sprintiq
+
+            export IMAGE_TAG
+
+            echo "Validating Docker Compose configuration..."
+            docker compose config --quiet
+
+            echo "Pulling exact commit images..."
+            docker compose pull web api
+
+            echo "Updating application containers..."
+            docker compose up -d --no-deps web api
+
+            echo "Checking production health..."
+
+            for attempt in $(seq 1 12); do
+              if curl -fsS --max-time 5 \
+                https://sprintiq-app.duckdns.org/api/health \
+                >/dev/null; then
+
+                echo "Deployment successful!"
+                docker compose ps web api
+                exit 0
+              fi
+
+              echo "Health check attempt $attempt failed."
+              sleep 5
+            done
+
+            echo "Deployment health check failed!"
+            docker compose ps web api
+            docker compose logs --tail=60 api web
+            exit 1
