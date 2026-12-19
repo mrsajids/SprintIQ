@@ -104,6 +104,14 @@ jobs:
 
                 echo "Deployment successful!"
                 docker compose ps web api
+
+                echo "Cleaning unused Docker resources..."
+                docker image prune -af
+                docker builder prune -af
+
+                echo "Disk usage after cleanup:"
+                df -h
+                
                 exit 0
               fi
 
