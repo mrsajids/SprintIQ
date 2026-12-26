@@ -22,4 +22,5 @@ export const qk = {
   workspaces: ['workspaces'] as const,
   workspaceConfig: (id: string) => ['workspaces', id, 'config'] as const,
   projects: (workspaceId: string) => ['workspaces', workspaceId, 'projects'] as const,
+  issues: (workspaceId: string, filters: object) => ['workspaces', workspaceId, 'issues', filters] as const,
 }

@@ -7,6 +7,9 @@ import SignupPage from '@/pages/SignupPage'
 import ProjectBoardPage from '@/pages/ProjectBoardPage'
 import { AppShell } from '@/shell/AppShell'
 import { PlaceholderPage } from '@/shell/PlaceholderPage'
+import { ProjectsPage } from '@/screens/projects/ProjectsPage'
+import { IssuesPage } from '@/screens/issues/IssuesPage'
+import { IssueFullPage } from '@/shell/issue/IssueDetail'
 
 const page = (id: string) => <PlaceholderPage key={id} id={id} />
 const projectPages = ['board', 'backlog', 'sprints', 'timeline', 'reports', 'members']
@@ -41,9 +44,9 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/dashboard', element: page('dashboard') },
-          { path: '/issues', element: page('issues') },
-          { path: '/issues/:issueKey', element: page('issue') },
-          { path: '/projects', element: page('projects') },
+          { path: '/issues', element: <IssuesPage /> },
+          { path: '/issues/:issueKey', element: <IssueFullPage /> },
+          { path: '/projects', element: <ProjectsPage /> },
           { path: '/p/:key', element: <Navigate to="board" replace /> },
           ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
           { path: '/team', element: page('team') },
