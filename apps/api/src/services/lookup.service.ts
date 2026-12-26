@@ -1,0 +1,86 @@
+import prisma from "../lib/prisma.js";
+import { notFound } from "../lib/errors.js";
+import type { Prisma, StatusCategory } from "../generated/prisma/client.js";
+import type { TaskStatus } from "@sprintiq/shared-types";
+import type { SystemRoleKey } from "./bootstrap.defaults.js";
+
+/**
+ * Reads of workspace configuration (statuses, issue types, roles).
+ * Every lookup goes through here so the Redis cache can be added in one place.
+ */
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+// ── Legacy status names ──────────────────────────────────────────────────────
+// The current web app still speaks TODO / IN_PROGRESS / IN_REVIEW / DONE.
+// Until the UI uses statusId, the API translates through the status category.
+
+export const LEGACY_TO_CATEGORY: Record<TaskStatus, StatusCategory> = {
+    TODO: "TODO",
+    IN_PROGRESS: "IN_PROGRESS",
+    IN_REVIEW: "REVIEW",
+    DONE: "DONE",
+};
+
+export const CATEGORY_TO_LEGACY: Record<StatusCategory, TaskStatus> = {
+    BACKLOG: "TODO",
+    TODO: "TODO",
+    IN_PROGRESS: "IN_PROGRESS",
+    REVIEW: "IN_REVIEW",
+    DONE: "DONE",
+    CANCELED: "DONE",
+};
+
+// ── Lookups ──────────────────────────────────────────────────────────────────
+
+export async function getWorkflowStatuses(workflowId: string, db: Db = prisma) {
+    return db.workflowStatus.findMany({
+        where: { workflowId },
+        orderBy: { position: "asc" },
+    });
+}
+
+/** The status new issues start in: the one marked initial, else the first. */
+export async function getInitialStatus(workflowId: string, db: Db = prisma) {
+    const statuses = await getWorkflowStatuses(workflowId, db);
+    const status = statuses.find((s) => s.isInitial) ?? statuses[0];
+    if (!status) throw notFound("The project's workflow has no statuses");
+    return status;
+}
+
+/** The first status (by position) in the workflow with this category. */
+export async function getStatusForCategory(workflowId: string, category: StatusCategory, db: Db = prisma) {
+    const statuses = await getWorkflowStatuses(workflowId, db);
+    const status = statuses.find((s) => s.category === category);
+    if (!status) throw notFound(`The project's workflow has no ${category} status`);
+    return status;
+}
+
+export async function getDefaultWorkflowId(workspaceId: string, db: Db = prisma) {
+    const workflow = await db.workflow.findFirst({
+        where: { workspaceId },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+        select: { id: true },
+    });
+    if (!workflow) throw notFound("Workspace has no workflow");
+    return workflow.id;
+}
+
+export async function getDefaultIssueTypeId(workspaceId: string, db: Db = prisma) {
+    const type = await db.issueType.findFirst({
+        where: { workspaceId, level: "STANDARD" },
+        orderBy: [{ isDefault: "desc" }, { position: "asc" }],
+        select: { id: true },
+    });
+    if (!type) throw notFound("Workspace has no issue types");
+    return type.id;
+}
+
+export async function getSystemRoleId(workspaceId: string, systemKey: SystemRoleKey, db: Db = prisma) {
+    const role = await db.role.findUnique({
+        where: { workspaceId_systemKey: { workspaceId, systemKey } },
+        select: { id: true },
+    });
+    if (!role) throw notFound(`Workspace has no ${systemKey} role`);
+    return role.id;
+}

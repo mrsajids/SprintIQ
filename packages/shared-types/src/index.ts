@@ -47,7 +47,10 @@ export interface Workspace {
 
 export interface WorkspaceMember {
     id: string;
+    /** Legacy role: Owner/Admin -> ADMIN, any other role -> MEMBER. */
     role: WorkspaceRole;
+    roleId?: string;
+    roleName?: string;
     userId: string;
     workspaceId: string;
     user?: User;
@@ -56,6 +59,8 @@ export interface WorkspaceMember {
 
 export interface Project {
     id: string;
+    /** Prefix for issue keys, unique per workspace. */
+    key?: string;
     name: string;
     description?: string | null;
     workspaceId: string;
@@ -80,7 +85,19 @@ export interface Task {
     id: string;
     title: string;
     description?: string | null;
+    /** Legacy status name, derived from the configurable status's category. */
     status: TaskStatus;
+    /** Issue key, e.g. "ATL-105". */
+    key?: string;
+    number?: number;
+    rank?: string;
+    statusId?: string;
+    statusName?: string;
+    statusCategory?: 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'CANCELED';
+    statusColor?: string;
+    typeId?: string;
+    priorityId?: string | null;
+    assigneeId?: string | null;
     projectId: string;
     createdById: string;
     sprintId?: string | null;
