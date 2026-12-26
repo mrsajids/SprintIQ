@@ -288,9 +288,9 @@ The board response keeps its four legacy keys. A legacy status sent in an update
 - [x] Apply to the local DB (backup taken first)
 - [x] Workspace bootstrap service
 - [x] Update existing services and endpoints (with the compatibility layer above)
-- [ ] Redis lookup cache for statuses, types, priorities and roles
-- [ ] Seed script with the prototype's demo data
-- [ ] Vitest and the first tests
+- [ ] Redis lookup cache for statuses, types, priorities and roles: **deferred to Phase 5**
+- [ ] Seed script with the prototype's demo data: **deferred to Phase 3**
+- [x] Vitest with unit tests for the pure helpers: `apps/api/test/helpers.test.ts`, 12 tests (rank, naming, legacy status mapping). Run with `npm test --workspace=api`. DB-backed tests are deferred to Phase 3.
 - [ ] Smoke test the current web app
 
 ## Changelog
@@ -306,3 +306,4 @@ The board response keeps its four legacy keys. A legacy status sent in an update
   - Updated the workspace, project and task services.
   - Added optional shared types.
   - End-to-end test: 21 of 21 pass.
+- **2026-12-26:** Added Vitest and 12 helper tests (all pass). Deferred the Redis cache to Phase 5 and the seed script to Phase 3.
