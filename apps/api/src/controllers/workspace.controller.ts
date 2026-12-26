@@ -7,6 +7,7 @@ import {
     inviteUserToWorkspace,
 } from "../services/workspace.service.js";
 import { getWorkspaceConfig } from "../services/lookup.service.js";
+import { getMyPermissions } from "../services/access.service.js";
 
 export async function create(req: Request, res: Response) {
     const userId = requireUserId(req);
@@ -34,4 +35,9 @@ export async function invite(req: Request, res: Response) {
 export async function config(req: Request, res: Response) {
     requireUserId(req);
     res.status(200).json(await getWorkspaceConfig(routeParam(req)));
+}
+
+/** The caller's permissions in the workspace, plus per-project ones where a project role applies. */
+export async function permissions(req: Request, res: Response) {
+    res.status(200).json(await getMyPermissions(requireUserId(req), routeParam(req)));
 }

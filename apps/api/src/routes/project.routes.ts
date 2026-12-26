@@ -9,11 +9,12 @@ import {
     listByProject as listSprintsController,
 } from "../controllers/sprint.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
-import { workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
+import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
+import { PERM } from "../services/access.service.js";
 
 const router = Router();
 
-router.post("/", authMiddleware, workspaceMemberMiddleware, create);
+router.post("/", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.projectCreate), create);
 router.get("/:id", authMiddleware, getOne);
 router.patch("/:id", authMiddleware, update);
 router.put("/:id/favorite", authMiddleware, favorite);
