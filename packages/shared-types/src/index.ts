@@ -61,6 +61,9 @@ export interface Project {
     id: string;
     /** Prefix for issue keys, unique per workspace. */
     key?: string;
+    /** Hex colour and icon name for the project badge. */
+    color?: string;
+    icon?: string;
     name: string;
     description?: string | null;
     workspaceId: string;
