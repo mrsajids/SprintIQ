@@ -138,7 +138,7 @@ export function SignupForm() {
       })
 
       setTimeout(() => {
-        navigate('/app', { replace: true })
+        navigate('/dashboard', { replace: true })
       }, 800)
     } catch (err) {
       const message =

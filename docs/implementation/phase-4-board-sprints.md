@@ -10,7 +10,7 @@ Branch: `feat/phase-4-board-sprints`. No database migration: the Phase 1 schema 
 | B. Sprints API | Create, edit, delete, start, complete; list with counts and points | Done |
 | C. Board screen | Columns per status, drag and drop, WIP, filters, quick add | Done (smoke test pending) |
 | D. Backlog & Sprints screens | Sprint sections + backlog with drag; start/complete dialogs; sprint cards | Done (smoke test pending) |
-| E. Remove the old app | Delete classic pages; `/app` redirects to `/dashboard` | Pending |
+| E. Remove the old app | Delete classic pages; `/app` redirects to `/dashboard` | Done (smoke test pending) |
 
 ## A. Move API
 
@@ -207,3 +207,20 @@ Checks: `tsc`, `eslint` and `npm run build` pass. Not yet tested in a browser.
 - Complete the active sprint from the board, choosing "next sprint": unfinished issues show up in that sprint on the backlog.
 - Delete a planned sprint: its issues go back to the backlog.
 - Sprints page: the counts and points match the backlog.
+
+## E. Remove the old app
+
+- Deleted: `pages/HomePage.tsx`, `pages/ProjectBoardPage.tsx`, `features/tasks/` (old Kanban board, task create and detail dialogs, services, types), `features/sprints/` (old sprint create dialog and services).
+- `/app` now redirects to `/dashboard`. The `/projects/:projectId` route is removed.
+- Login and signup now land on `/dashboard`, and so does the landing navbar.
+- Removed the "Classic view" link from the sidebar footer, and the "Open the current board" button from the placeholder page.
+- Left alone: the old API endpoint `GET /projects/:id/board`, and earlier scaffolding that nothing imports (`store/`, `constants/`, `components/ui/separator.tsx` and others). They can go in the Phase 7 cleanup.
+
+Checks: `tsc`, `eslint` and `npm run build` pass. Not yet tested in a browser.
+
+### Smoke test checklist (to do)
+
+- Log in, then sign up: both land on `/dashboard`.
+- Open `/app`: it redirects to `/dashboard`.
+- The landing page "Open app" link goes to the dashboard.
+- The sidebar footer has no "Classic view" link.

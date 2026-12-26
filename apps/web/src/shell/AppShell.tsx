@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Dialog as D } from 'radix-ui'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeftRight, Check, PanelRight, ChevronDown, ChevronsUpDown, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeft, PanelLeftClose, Plus, Sun,
+  Check, PanelRight, ChevronDown, ChevronsUpDown, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeft, PanelLeftClose, Plus, Sun,
 } from 'lucide-react'
 import { cn, colorFor } from '@/lib/utils'
 import { qk } from '@/lib/query'
@@ -183,12 +183,6 @@ function SidebarContent({ collapsed, onNavigate, openDialog }: { collapsed: bool
 
       {/* Footer */}
       <div className={cn('flex shrink-0 items-center border-t border-line p-2', collapsed ? 'flex-col gap-1' : 'justify-between')}>
-        <Tooltip content="Classic view (until Phase 4)" side={collapsed ? 'right' : 'top'}>
-          <Link to="/app" className={cn('flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-fg-3 transition-colors hover:bg-subtle hover:text-fg-2', collapsed && 'px-1.5')}>
-            <ArrowLeftRight className="size-3.5" />
-            {!collapsed && 'Classic view'}
-          </Link>
-        </Tooltip>
         {!onNavigate && (
           <Tooltip content={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} side={collapsed ? 'right' : 'top'}>
             <Button variant="ghost" size="icon-sm" onClick={() => savePrefs({ sidebarCollapsed: !collapsed })} aria-label="Toggle sidebar">
