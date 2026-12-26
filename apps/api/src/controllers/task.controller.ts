@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { parse, requireUserId, routeParam } from "../lib/validate.js";
-import { commentSchema, createLabelSchema, createTaskSchema, listIssuesSchema, updateTaskSchema } from "../schemas/task.schemas.js";
+import { commentSchema, createLabelSchema, createTaskSchema, listIssuesSchema, moveTaskSchema, updateTaskSchema } from "../schemas/task.schemas.js";
+import { moveTask } from "../services/move.service.js";
 import {
     createTask,
     deleteTask,
@@ -47,6 +48,13 @@ export async function update(req: Request, res: Response) {
     const input = parse(updateTaskSchema, req.body);
 
     res.status(200).json(await updateTask(userId, routeParam(req), input));
+}
+
+export async function move(req: Request, res: Response) {
+    const userId = requireUserId(req);
+    const input = parse(moveTaskSchema, req.body);
+
+    res.status(200).json(await moveTask(userId, routeParam(req), input));
 }
 
 export async function remove(req: Request, res: Response) {
