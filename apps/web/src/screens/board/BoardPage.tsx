@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Columns3, IterationCw, Plus, Search, SearchX, UserRound } from 'lucide-react'
+import { Columns3, Flag, IterationCw, Plus, Search, SearchX, UserRound } from 'lucide-react'
 import { ApiError } from '@/api'
 import { cn, daysUntil } from '@/lib/utils'
 import { useAuth } from '@/features/auth'
@@ -17,6 +17,7 @@ import { Avatar, Button, EmptyState, Input, Progress, Skeleton, StatusIcon, Tool
 import { useShell } from '@/shell/shell-context'
 import { Page, formatDate } from '../common'
 import { BoardCard } from './BoardCard'
+import { SprintDialogs, type SprintDialogState } from '../sprints/SprintDialogs'
 
 type Columns = Record<string, string[]>
 const HIDDEN_UNLESS_USED = ['BACKLOG', 'CANCELED']
@@ -124,6 +125,7 @@ export function BoardPage() {
   const [override, setOverride] = useState<Columns | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [overCol, setOverCol] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<SprintDialogState>(null)
 
   const all = useMemo(() => (board.data ?? []).filter((i) => i.type.level !== 'EPIC'), [board.data])
   const byId = useMemo(() => new Map(all.map((i) => [i.id, i])), [all])
@@ -249,12 +251,15 @@ export function BoardPage() {
       }
       actions={
         active && (
+          <div className="flex items-center gap-3">
           <div className="hidden w-44 sm:block">
             <div className="mb-1 flex justify-between text-[11px] text-fg-3 tabular">
               <span>{active.donePoints}/{active.points} pts done</span>
               {daysLeft !== null && <span>{daysLeft}d left</span>}
             </div>
             <Progress value={active.points ? active.donePoints / active.points : 0} size="sm" color={project.color} />
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'complete', sprint: active })}><Flag />Complete sprint</Button>
           </div>
         )
       }
@@ -307,6 +312,7 @@ export function BoardPage() {
           </DragOverlay>
         </DndContext>
       )}
+      <SprintDialogs state={dialog} onClose={() => setDialog(null)} project={project} sprints={sprints.data ?? []} />
     </Page>
   )
 }

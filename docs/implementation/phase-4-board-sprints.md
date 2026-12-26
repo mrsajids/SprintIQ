@@ -9,7 +9,7 @@ Branch: `feat/phase-4-board-sprints`. No database migration: the Phase 1 schema 
 | A. Move API | Status + rank + sprint in one move; transitions; WIP warnings; rank rebalancing | Done |
 | B. Sprints API | Create, edit, delete, start, complete; list with counts and points | Done |
 | C. Board screen | Columns per status, drag and drop, WIP, filters, quick add | Done (smoke test pending) |
-| D. Backlog & Sprints screens | Sprint sections + backlog with drag; start/complete dialogs; sprint cards | Pending |
+| D. Backlog & Sprints screens | Sprint sections + backlog with drag; start/complete dialogs; sprint cards | Done (smoke test pending) |
 | E. Remove the old app | Delete classic pages; `/app` redirects to `/dashboard` | Pending |
 
 ## A. Move API
@@ -185,3 +185,25 @@ On fresh seed data:
 5. Filters: "Only mine" and an avatar narrow the cards; "Clear" resets.
 6. "+" on In Review: the dialog has the status set; the new issue appears in that column on this sprint.
 7. `/p/MOB/board` works; a project with no active sprint shows the "No active sprint" screen.
+
+## D. Backlog & Sprints screens
+
+| File | What it does |
+|---|---|
+| `apps/web/src/screens/backlog/BacklogPage.tsx` | `/p/:key/backlog`. One section per open sprint (active first, then planned), then the backlog. Rows drag within a section (re-rank) and between sections (change sprint), with mouse, touch or keyboard (Space to pick up and drop, Enter to open). Each drop is one `PATCH /tasks/:id/move`. Epics and subtasks are left out. Finished backlog items are hidden behind a "Show N finished" switch. A Kanban project gets just one ranked list. |
+| `apps/web/src/screens/sprints/SprintsPage.tsx` | `/p/:key/sprints`. Sprint cards grouped Active / Planned / Completed: dates, goal, days left, issues and points done, committed points, progress bar. Actions: start, complete, edit, delete (planned only). |
+| `apps/web/src/screens/sprints/SprintDialogs.tsx` | Create/edit form (blank fields use the server defaults). Start dialog (blocked while another sprint is active, warns on an empty sprint). Complete dialog (unfinished issues go to the next sprint, a new sprint, another planned sprint, or the backlog). `useDeleteSprint` asks for confirmation first. |
+| `apps/web/src/features/issues/hooks.ts` | `useSprintActions`: create, update, remove, start and complete mutations. Each one refreshes sprints and issues. |
+| `BoardPage.tsx` | The header gains a "Complete sprint" button. |
+
+Checks: `tsc`, `eslint` and `npm run build` pass. Not yet tested in a browser.
+
+### Smoke test checklist (to do)
+
+- Backlog: drag an issue from the backlog into a planned sprint, and back again; reorder inside a section; reload and check the order is kept.
+- Keyboard: Tab to a row, press Space, use the arrow keys, then press Space again.
+- Create a sprint with blank fields: it should get the next name and dates.
+- Start a planned sprint while one is active: the button is disabled.
+- Complete the active sprint from the board, choosing "next sprint": unfinished issues show up in that sprint on the backlog.
+- Delete a planned sprint: its issues go back to the backlog.
+- Sprints page: the counts and points match the backlog.

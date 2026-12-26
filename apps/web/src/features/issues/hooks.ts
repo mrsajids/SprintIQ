@@ -163,3 +163,33 @@ export function useCommentActions(workspaceId: string | undefined, taskId: strin
   })
   return { add, edit, remove }
 }
+
+/* -------------------------------- Sprints -------------------------------- */
+
+export interface SprintInput { name?: string; goal?: string | null; startDate?: string | null; endDate?: string | null }
+export type CompleteTarget = 'backlog' | 'next' | (string & {})
+
+/** Create, edit, delete, start and complete sprints of one project; each refreshes sprints and issues. */
+export function useSprintActions(workspaceId: string | undefined, projectId: string | undefined) {
+  const client = useQueryClient()
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: sprintsKey(projectId ?? '') }),
+      client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issues'] }),
+      client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issue'] }),
+    ])
+  const send = <T,>(path: string, method: string, body?: unknown) =>
+    apiFetch<T>(path, { method, ...(body !== undefined && { body: JSON.stringify(body) }) })
+
+  return {
+    create: useMutation({ mutationFn: (input: SprintInput) => send<Sprint>(`/projects/${projectId}/sprints`, 'POST', input), onSuccess: refresh }),
+    update: useMutation({ mutationFn: ({ id, ...input }: SprintInput & { id: string }) => send<Sprint>(`/sprints/${id}`, 'PATCH', input), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: string) => send<{ movedToBacklog: number }>(`/sprints/${id}`, 'DELETE'), onSuccess: refresh }),
+    start: useMutation({ mutationFn: ({ id, ...input }: SprintInput & { id: string }) => send<Sprint>(`/sprints/${id}/start`, 'POST', input), onSuccess: refresh }),
+    complete: useMutation({
+      mutationFn: ({ id, moveTo }: { id: string; moveTo: CompleteTarget }) =>
+        send<{ sprint: Sprint; moved: number; movedTo: string | null }>(`/sprints/${id}/complete`, 'POST', { moveTo }),
+      onSuccess: refresh,
+    }),
+  }
+}
