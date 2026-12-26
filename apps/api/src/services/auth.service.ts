@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import prisma from "../lib/prisma.js";
 import redis from "../lib/redis.js";
 import { generateAccessToken } from "../lib/jwt.js";
+import { conflict, unauthorized } from "../lib/errors.js";
 
 const REFRESH_TOKEN_EXPIRES_IN = Number(
     process.env.REFRESH_TOKEN_EXPIRES_IN || 604800
@@ -34,7 +35,7 @@ export async function registerUser(
     });
 
     if (existingUser) {
-        throw new Error("User already exists");
+        throw conflict("User already exists");
     }
 
     const passwordHash = await bcrypt.hash(
@@ -72,7 +73,7 @@ export async function loginUser(
     });
 
     if (!user) {
-        throw new Error("Invalid email or password");
+        throw unauthorized("Invalid email or password");
     }
 
     const passwordMatches = await bcrypt.compare(
@@ -81,7 +82,7 @@ export async function loginUser(
     );
 
     if (!passwordMatches) {
-        throw new Error("Invalid email or password");
+        throw unauthorized("Invalid email or password");
     }
 
     const accessToken = generateAccessToken(user.id);
@@ -124,7 +125,7 @@ export async function refreshAccessToken(
     const userId = await redis.get(redisKey);
 
     if (!userId) {
-        throw new Error("Invalid or expired refresh token");
+        throw unauthorized("Invalid or expired refresh token");
     }
 
     const accessToken =

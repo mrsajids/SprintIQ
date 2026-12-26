@@ -1,6 +1,9 @@
-import { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import prisma from "../lib/prisma.js";
-import { Workspace, WorkspaceMember } from "../generated/prisma/client.js";
+import { badRequest, notFound } from "../lib/errors.js";
+import { requireUserId } from "../lib/validate.js";
+import { assertWorkspaceMember } from "../services/access.service.js";
+import type { Workspace, WorkspaceMember } from "../generated/prisma/client.js";
 
 declare global {
     namespace Express {
@@ -11,67 +14,22 @@ declare global {
     }
 }
 
-export async function workspaceMemberMiddleware(
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
-    const userId = req.userId;
+/** Requires the user to belong to the workspace named by `:id` or `body.workspaceId`. */
+export async function workspaceMemberMiddleware(req: Request, _res: Response, next: NextFunction) {
+    const userId = requireUserId(req);
+    const workspaceId: unknown = req.params.id ?? req.body?.workspaceId;
 
-    if (!userId) {
-        return res.status(401).json({
-            message: "Authentication required",
-        });
+    if (typeof workspaceId !== "string" || !workspaceId.trim()) {
+        throw badRequest("Workspace ID is required");
     }
 
-    const rawWorkspaceId =
-        req.params.id ??
-        req.params.workspaceId ??
-        req.body?.workspaceId;
-    const workspaceId = Array.isArray(rawWorkspaceId)
-        ? rawWorkspaceId[0]
-        : rawWorkspaceId;
+    const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId } });
 
-    if (!workspaceId || typeof workspaceId !== "string" || !workspaceId.trim()) {
-        return res.status(400).json({
-            message: "Workspace ID is required",
-        });
+    if (!workspace) {
+        throw notFound("Workspace not found");
     }
 
-    try {
-        const workspace = await prisma.workspace.findUnique({
-            where: { id: workspaceId },
-        });
-
-        if (!workspace) {
-            return res.status(404).json({
-                message: "Workspace not found",
-            });
-        }
-
-        const member = await prisma.workspaceMember.findUnique({
-            where: {
-                userId_workspaceId: {
-                    userId,
-                    workspaceId,
-                },
-            },
-        });
-
-        if (!member) {
-            return res.status(403).json({
-                message: "You are not a member of this workspace",
-            });
-        }
-
-        req.workspace = workspace;
-        req.workspaceMember = member;
-
-        next();
-    } catch (error) {
-        console.error("Workspace authorization error:", error);
-        return res.status(500).json({
-            message: "Internal server error",
-        });
-    }
+    req.workspace = workspace;
+    req.workspaceMember = await assertWorkspaceMember(userId, workspaceId);
+    next();
 }

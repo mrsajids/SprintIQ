@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { conflict, notFound } from "../lib/errors.js";
 
 export async function createWorkspace(userId: string, name: string) {
     const trimmedName = name.trim();
@@ -58,7 +59,7 @@ export async function inviteUserToWorkspace(
     });
 
     if (!targetUser) {
-        throw new Error("User not found");
+        throw notFound("User not found");
     }
 
     const existingMember = await prisma.workspaceMember.findUnique({
@@ -71,7 +72,7 @@ export async function inviteUserToWorkspace(
     });
 
     if (existingMember) {
-        throw new Error("User is already a member of this workspace");
+        throw conflict("User is already a member of this workspace");
     }
 
     const member = await prisma.workspaceMember.create({

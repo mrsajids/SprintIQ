@@ -1,90 +1,29 @@
 import prisma from "../lib/prisma.js";
-import {
-    TaskStatus,
-    type CreateTaskInput,
-    type UpdateTaskInput,
-    type ProjectBoard,
-} from "@sprintiq/shared-types";
+import { badRequest, notFound } from "../lib/errors.js";
+import { TaskStatus, type ProjectBoard } from "@sprintiq/shared-types";
+import type { CreateTaskData, UpdateTaskData } from "../schemas/task.schemas.js";
+import { assertWorkspaceMember, getProjectForMember } from "./access.service.js";
 
-export type { CreateTaskInput, UpdateTaskInput, ProjectBoard };
+export async function createTask(userId: string, projectId: string, input: CreateTaskData) {
+    const project = await getProjectForMember(userId, projectId);
 
-const VALID_STATUSES: Set<TaskStatus> = new Set([
-    TaskStatus.TODO,
-    TaskStatus.IN_PROGRESS,
-    TaskStatus.IN_REVIEW,
-    TaskStatus.DONE,
-]);
-
-export async function createTask(
-    userId: string,
-    projectId: string,
-    input: CreateTaskInput
-) {
-    const project = await prisma.project.findUnique({
-        where: { id: projectId },
-        select: { id: true, workspaceId: true },
-    });
-
-    if (!project) {
-        throw new Error("Project not found");
-    }
-
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: project.workspaceId,
-            },
-        },
-    });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
-
-    const task = await prisma.task.create({
+    return prisma.task.create({
         data: {
-            title: input.title.trim(),
-            description: input.description?.trim() || null,
+            title: input.title,
+            description: input.description ?? null,
             status: TaskStatus.TODO,
             projectId: project.id,
             createdById: userId,
         },
     });
-
-    return task;
 }
 
 export async function getProjectBoard(userId: string, projectId: string) {
-    const project = await prisma.project.findUnique({
-        where: { id: projectId },
-        select: { id: true, workspaceId: true },
-    });
-
-    if (!project) {
-        throw new Error("Project not found");
-    }
-
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: project.workspaceId,
-            },
-        },
-    });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
+    const project = await getProjectForMember(userId, projectId);
 
     const tasks = await prisma.task.findMany({
-        where: {
-            projectId: project.id,
-        },
-        orderBy: {
-            createdAt: "asc",
-        },
+        where: { projectId: project.id },
+        orderBy: { createdAt: "asc" },
     });
 
     const board: ProjectBoard = {
@@ -95,111 +34,47 @@ export async function getProjectBoard(userId: string, projectId: string) {
     };
 
     for (const task of tasks) {
-        const status = task.status as TaskStatus;
-        if (board[status]) {
-            board[status].push(task as any);
-        }
+        board[task.status].push(task);
     }
 
     return board;
 }
 
-export async function updateTask(
-    userId: string,
-    taskId: string,
-    input: UpdateTaskInput
-) {
+export async function updateTask(userId: string, taskId: string, input: UpdateTaskData) {
     const task = await prisma.task.findUnique({
         where: { id: taskId },
-        include: {
-            project: {
-                select: {
-                    id: true,
-                    workspaceId: true,
-                },
-            },
-        },
+        select: { projectId: true, project: { select: { workspaceId: true } } },
     });
 
     if (!task) {
-        throw new Error("Task not found");
+        throw notFound("Task not found");
     }
 
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: task.project.workspaceId,
-            },
+    await assertWorkspaceMember(userId, task.project.workspaceId);
+
+    if (input.sprintId) {
+        const sprint = await prisma.sprint.findUnique({
+            where: { id: input.sprintId },
+            select: { projectId: true },
+        });
+
+        if (!sprint) {
+            throw notFound("Sprint not found");
+        }
+
+        if (sprint.projectId !== task.projectId) {
+            throw badRequest("Sprint does not belong to the same project as the task");
+        }
+    }
+
+    // Fields left undefined are not changed by Prisma.
+    return prisma.task.update({
+        where: { id: taskId },
+        data: {
+            title: input.title,
+            description: input.description,
+            status: input.status,
+            sprintId: input.sprintId,
         },
     });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
-
-    const data: {
-        title?: string;
-        description?: string | null;
-        status?: TaskStatus;
-        sprintId?: string | null;
-    } = {};
-
-    if (input.title !== undefined) {
-        if (typeof input.title !== "string" || !input.title.trim()) {
-            throw new Error("Title must not be empty");
-        }
-        data.title = input.title.trim();
-    }
-
-    if (input.description !== undefined) {
-        data.description =
-            input.description === null
-                ? null
-                : typeof input.description === "string"
-                ? input.description.trim() || null
-                : null;
-    }
-
-    if (input.status !== undefined) {
-        if (!VALID_STATUSES.has(input.status)) {
-            throw new Error("Invalid task status");
-        }
-        data.status = input.status;
-    }
-
-    if (input.sprintId !== undefined) {
-        if (input.sprintId === null) {
-            data.sprintId = null;
-        } else if (typeof input.sprintId === "string") {
-            const sprintIdTrimmed = input.sprintId.trim();
-            if (!sprintIdTrimmed) {
-                data.sprintId = null;
-            } else {
-                const sprint = await prisma.sprint.findUnique({
-                    where: { id: sprintIdTrimmed },
-                    select: { id: true, projectId: true },
-                });
-
-                if (!sprint) {
-                    throw new Error("Sprint not found");
-                }
-
-                if (sprint.projectId !== task.project.id) {
-                    throw new Error("Sprint does not belong to the same project as the task");
-                }
-
-                data.sprintId = sprint.id;
-            }
-        } else {
-            throw new Error("Invalid sprint ID format");
-        }
-    }
-
-    const updatedTask = await prisma.task.update({
-        where: { id: taskId },
-        data,
-    });
-
-    return updatedTask;
 }

@@ -1,110 +1,30 @@
 import prisma from "../lib/prisma.js";
+import { badRequest, notFound } from "../lib/errors.js";
+import { SprintStatus } from "@sprintiq/shared-types";
 import {
-    SprintStatus,
-    type CreateSprintInput,
-    type UpdateSprintInput,
-} from "@sprintiq/shared-types";
+    END_BEFORE_START,
+    type CreateSprintData,
+    type UpdateSprintData,
+} from "../schemas/sprint.schemas.js";
+import { assertWorkspaceMember, getProjectForMember } from "./access.service.js";
 
-export type { CreateSprintInput, UpdateSprintInput };
+export async function createSprint(userId: string, projectId: string, input: CreateSprintData) {
+    const project = await getProjectForMember(userId, projectId);
 
-const VALID_SPRINT_STATUSES: Set<SprintStatus> = new Set([
-    SprintStatus.PLANNED,
-    SprintStatus.ACTIVE,
-    SprintStatus.COMPLETED,
-]);
-
-function parseDate(dateVal: string | Date | null | undefined): Date | null | undefined {
-    if (dateVal === undefined) return undefined;
-    if (dateVal === null) return null;
-    const parsed = new Date(dateVal);
-    if (isNaN(parsed.getTime())) {
-        throw new Error("Invalid date format");
-    }
-    return parsed;
-}
-
-export async function createSprint(
-    userId: string,
-    projectId: string,
-    input: CreateSprintInput
-) {
-    if (!input.name || typeof input.name !== "string" || !input.name.trim()) {
-        throw new Error("Sprint name is required and must not be empty");
-    }
-
-    const project = await prisma.project.findUnique({
-        where: { id: projectId },
-        select: { id: true, workspaceId: true },
-    });
-
-    if (!project) {
-        throw new Error("Project not found");
-    }
-
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: project.workspaceId,
-            },
-        },
-    });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
-
-    let status: SprintStatus = SprintStatus.PLANNED;
-    if (input.status !== undefined) {
-        if (!VALID_SPRINT_STATUSES.has(input.status)) {
-            throw new Error("Invalid sprint status");
-        }
-        status = input.status;
-    }
-
-    const startDate = parseDate(input.startDate);
-    const endDate = parseDate(input.endDate);
-
-    if (startDate && endDate && endDate < startDate) {
-        throw new Error("End date cannot be earlier than start date");
-    }
-
-    const sprint = await prisma.sprint.create({
+    return prisma.sprint.create({
         data: {
-            name: input.name.trim(),
-            goal: typeof input.goal === "string" ? input.goal.trim() || null : null,
-            status,
-            startDate: startDate || null,
-            endDate: endDate || null,
+            name: input.name,
+            goal: input.goal ?? null,
+            status: input.status ?? SprintStatus.PLANNED,
+            startDate: input.startDate ?? null,
+            endDate: input.endDate ?? null,
             projectId: project.id,
         },
     });
-
-    return sprint;
 }
 
 export async function getProjectSprints(userId: string, projectId: string) {
-    const project = await prisma.project.findUnique({
-        where: { id: projectId },
-        select: { id: true, workspaceId: true },
-    });
-
-    if (!project) {
-        throw new Error("Project not found");
-    }
-
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: project.workspaceId,
-            },
-        },
-    });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
+    const project = await getProjectForMember(userId, projectId);
 
     return prisma.sprint.findMany({
         where: { projectId: project.id },
@@ -112,95 +32,39 @@ export async function getProjectSprints(userId: string, projectId: string) {
     });
 }
 
-export async function updateSprint(
-    userId: string,
-    sprintId: string,
-    input: UpdateSprintInput
-) {
+export async function updateSprint(userId: string, sprintId: string, input: UpdateSprintData) {
     const sprint = await prisma.sprint.findUnique({
         where: { id: sprintId },
-        include: {
-            project: {
-                select: {
-                    id: true,
-                    workspaceId: true,
-                },
-            },
+        select: {
+            startDate: true,
+            endDate: true,
+            project: { select: { workspaceId: true } },
         },
     });
 
     if (!sprint) {
-        throw new Error("Sprint not found");
+        throw notFound("Sprint not found");
     }
 
-    const membership = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: {
-                userId,
-                workspaceId: sprint.project.workspaceId,
-            },
+    await assertWorkspaceMember(userId, sprint.project.workspaceId);
+
+    // Compare against the stored date for whichever side is not being changed.
+    const start = input.startDate !== undefined ? input.startDate : sprint.startDate;
+    const end = input.endDate !== undefined ? input.endDate : sprint.endDate;
+
+    if (start && end && end < start) {
+        throw badRequest(END_BEFORE_START);
+    }
+
+    // Fields left undefined are not changed by Prisma.
+    return prisma.sprint.update({
+        where: { id: sprintId },
+        data: {
+            name: input.name,
+            goal: input.goal,
+            status: input.status,
+            startDate: input.startDate,
+            endDate: input.endDate,
         },
     });
-
-    if (!membership) {
-        throw new Error("You are not a member of this workspace");
-    }
-
-    const data: {
-        name?: string;
-        goal?: string | null;
-        status?: SprintStatus;
-        startDate?: Date | null;
-        endDate?: Date | null;
-    } = {};
-
-    if (input.name !== undefined) {
-        if (typeof input.name !== "string" || !input.name.trim()) {
-            throw new Error("Sprint name must not be empty");
-        }
-        data.name = input.name.trim();
-    }
-
-    if (input.goal !== undefined) {
-        data.goal =
-            input.goal === null
-                ? null
-                : typeof input.goal === "string"
-                ? input.goal.trim() || null
-                : null;
-    }
-
-    if (input.status !== undefined) {
-        if (!VALID_SPRINT_STATUSES.has(input.status)) {
-            throw new Error("Invalid sprint status");
-        }
-        data.status = input.status;
-    }
-
-    let parsedStart: Date | null | undefined = undefined;
-    let parsedEnd: Date | null | undefined = undefined;
-
-    if (input.startDate !== undefined) {
-        parsedStart = parseDate(input.startDate);
-        data.startDate = parsedStart;
-    }
-
-    if (input.endDate !== undefined) {
-        parsedEnd = parseDate(input.endDate);
-        data.endDate = parsedEnd;
-    }
-
-    const effectiveStart = parsedStart !== undefined ? parsedStart : sprint.startDate;
-    const effectiveEnd = parsedEnd !== undefined ? parsedEnd : sprint.endDate;
-
-    if (effectiveStart && effectiveEnd && effectiveEnd < effectiveStart) {
-        throw new Error("End date cannot be earlier than start date");
-    }
-
-    const updatedSprint = await prisma.sprint.update({
-        where: { id: sprintId },
-        data,
-    });
-
-    return updatedSprint;
 }
