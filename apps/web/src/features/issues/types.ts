@@ -43,6 +43,11 @@ export interface IssueFilters {
   priorityId?: string[]
   assigneeId?: string[]
   labelId?: string[]
+  statusCategory?: string[]
+  /** A sprint id, or `none` for the backlog. */
+  sprintId?: string
+  /** `false` hides subtasks. */
+  subtasks?: 'true' | 'false'
   q?: string
 }
 
@@ -57,6 +62,7 @@ export interface CreateIssueInput {
   epicId?: string | null
   estimate?: number | null
   labelIds?: string[]
+  sprintId?: string | null
 }
 
 /** GET /workspaces/:id/issues/:key and GET /tasks/:id */
@@ -87,6 +93,34 @@ export interface ActivityRow {
 }
 
 export interface SprintRow { id: string; name: string; status: 'PLANNED' | 'ACTIVE' | 'COMPLETED' }
+
+/** GET /projects/:id/sprints (with stats). Points count top-level issues only. */
+export interface Sprint extends SprintRow {
+  goal: string | null
+  startDate: string | null
+  endDate: string | null
+  completedAt: string | null
+  committedPoints: number | null
+  projectId: string
+  issueCount: number
+  doneCount: number
+  points: number
+  donePoints: number
+}
+
+export interface MoveIssueInput {
+  id: string
+  statusId?: string
+  sprintId?: string | null
+  beforeId?: string | null
+  afterId?: string | null
+}
+
+export interface MoveResult {
+  issue: Issue
+  warnings: { type: 'WIP_LIMIT'; statusId: string; statusName: string; limit: number; count: number }[]
+  rebalanced: boolean
+}
 
 export type UpdateIssueInput = Partial<Omit<CreateIssueInput, 'title'>> & {
   title?: string

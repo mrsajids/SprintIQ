@@ -44,3 +44,8 @@ export function timeAgo(value: string | Date) {
   }
   return 'just now'
 }
+
+/** Whole days from now until `value` (negative when past); null without a date. */
+export function daysUntil(value: string | Date | null | undefined) {
+  return value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000) : null
+}

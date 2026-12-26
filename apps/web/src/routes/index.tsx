@@ -10,9 +10,10 @@ import { PlaceholderPage } from '@/shell/PlaceholderPage'
 import { ProjectsPage } from '@/screens/projects/ProjectsPage'
 import { IssuesPage } from '@/screens/issues/IssuesPage'
 import { IssueFullPage } from '@/shell/issue/IssueDetail'
+import { BoardPage } from '@/screens/board/BoardPage'
 
 const page = (id: string) => <PlaceholderPage key={id} id={id} />
-const projectPages = ['board', 'backlog', 'sprints', 'timeline', 'reports', 'members']
+const projectPages = ['backlog', 'sprints', 'timeline', 'reports', 'members']
 
 export const router = createBrowserRouter([
   {
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
           { path: '/issues/:issueKey', element: <IssueFullPage /> },
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/p/:key', element: <Navigate to="board" replace /> },
+          { path: '/p/:key/board', element: <BoardPage /> },
           ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
           { path: '/team', element: page('team') },
           { path: '/settings', element: page('settings') },

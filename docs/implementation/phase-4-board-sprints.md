@@ -8,7 +8,7 @@ Branch: `feat/phase-4-board-sprints`. No database migration: the Phase 1 schema 
 |---|---|---|
 | A. Move API | Status + rank + sprint in one move; transitions; WIP warnings; rank rebalancing | Done |
 | B. Sprints API | Create, edit, delete, start, complete; list with counts and points | Done |
-| C. Board screen | Columns per status, drag and drop, WIP, filters, quick add | Pending |
+| C. Board screen | Columns per status, drag and drop, WIP, filters, quick add | Done (smoke test pending) |
 | D. Backlog & Sprints screens | Sprint sections + backlog with drag; start/complete dialogs; sprint cards | Pending |
 | E. Remove the old app | Delete classic pages; `/app` redirects to `/dashboard` | Pending |
 
@@ -126,3 +126,62 @@ Response: `{ issue, warnings, rebalanced }`.
   - delete planned, and delete active 400;
   - bad `moveTo` 400, missing sprint 404, no token 401.
 - Test server stopped; no test databases left.
+
+## C. Board screen
+
+`/p/:key/board`, ported from the prototype's board and built on **@dnd-kit** (`@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`, added to `apps/web`).
+
+### What it shows
+
+- **Scrum projects:** the active sprint's top-level issues (subtasks follow their parent; epics are left out).
+  - Without an active sprint, a "No active sprint" screen links to the backlog.
+  - The header shows the sprint name, goal, end date, days left, and a done/total points bar from the sprint stats.
+- **Kanban projects:** every issue whose status is To Do, In Progress, Review or Done.
+- **Columns:** the statuses of the project's workflow, in order. Backlog and Canceled columns appear only if they hold cards.
+  - Each column header shows its count, points, and its `wipLimit` (red when over).
+  - A "+" opens the new-issue dialog with that status and, on Scrum boards, the active sprint.
+- **Cards** (`BoardCard`): type, key, assignee, title, epic, labels, priority, subtask and comment counts, due-soon or overdue, and estimate. Urgent cards get a red edge.
+- **Filters**, applied in the browser: text (key or title), "Only mine", and assignee avatars (any number). "Clear" resets them.
+
+### Drag and drop
+
+- **Mouse:** drag starts after 6px, so a click still opens the card.
+- **Touch:** press and hold 200ms, so the board still scrolls.
+- **Keyboard:** Tab to a card, **Space** to pick it up, arrow keys to move it, Space or Enter to drop, Esc to cancel. **Enter** on a card that isn't being moved opens it. The screen-reader text says this.
+- While dragging, the card moves into the column under the pointer, so the drop position is visible. A floating copy follows the pointer, and the target column is highlighted.
+- **On drop:**
+  - The new neighbours are sent as `beforeId` and `afterId`, plus `statusId` if the column changed, to `PATCH /tasks/:id/move`.
+  - The card stays where it was dropped until the board has refetched.
+  - If the server refuses (a workflow rule, or 409 because the list changed), an error toast shows and the card snaps back.
+  - A drop in the same place sends nothing.
+- **Toasts:** "ATL-6 → In Review" for a status change. A WIP warning from the API shows as "In Review is over its limit (3/2)".
+
+### Files
+
+- `screens/board/BoardPage.tsx`: page, columns, sortable cards, drag logic.
+- `screens/board/BoardCard.tsx`: the card.
+- `features/issues/hooks.ts`:
+  - `useAllIssues` loads every page (200 at a time, up to 5000) for the board;
+  - `useSprints` now returns `Sprint` with stats;
+  - `useMoveIssue` refreshes boards, lists, details, sprints and activity.
+- `features/issues/types.ts`: `Sprint`, `MoveIssueInput`, `MoveResult`; filters gain `sprintId`, `statusCategory`, `subtasks`; create gains `sprintId`.
+- `shell/NewIssueDialog.tsx`: accepts a `sprintId` default, used if the project isn't changed in the dialog.
+- `lib/utils.ts`: `daysUntil`, which keeps reading the clock out of render (a lint rule).
+- `routes/index.tsx`: `/p/:key/board` → `BoardPage`.
+
+### Verification
+
+- Done: `npx tsc --noEmit -p tsconfig.app.json`, `npx eslint src` and `npm run build --workspace=web` all pass. The move API it calls passed part A's tests (9 database tests and 6 HTTP checks).
+- Not yet done: no browser run so far. The checklist below is still to do.
+
+### Smoke test checklist (to do)
+
+On fresh seed data:
+
+1. `/p/ATL/board`: "ATL Sprint 1" with its goal, a points bar and days left. Columns To Do / In Progress / In Review / Done.
+2. Drag ATL-7 from To Do to In Progress: toast; reload, and it's still there. The issue's activity shows the status change.
+3. Reorder two cards in one column; reload, and the order is kept.
+4. Keyboard: Tab to a card, Space, arrow right, Space: it moves a column. Enter on a card opens the detail.
+5. Filters: "Only mine" and an avatar narrow the cards; "Clear" resets.
+6. "+" on In Review: the dialog has the status set; the new issue appears in that column on this sprint.
+7. `/p/MOB/board` works; a project with no active sprint shows the "No active sprint" screen.

@@ -59,6 +59,8 @@ function NewIssueForm({ defaults }: { defaults: NewIssueDefaults }) {
         assigneeId: assignee?.id ?? null,
         estimate: estimate === NONE ? null : Number(estimate),
         labelIds,
+        // From the board: new issues join the sprint shown, if the project was not changed.
+        sprintId: defaults.sprintId && project.id === defaults.projectId ? defaults.sprintId : undefined,
       },
       {
         onSuccess: (issue) => {
