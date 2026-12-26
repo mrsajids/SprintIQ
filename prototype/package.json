@@ -1,0 +1,13 @@
+{
+  "name": "sprintiq-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone interactive prototype of SprintIQ. Mock data only. Not an npm workspace: it resolves dependencies from the repo root node_modules.",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc --noEmit -p . && vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "preview": "vite preview --port 5174"
+  }
+}

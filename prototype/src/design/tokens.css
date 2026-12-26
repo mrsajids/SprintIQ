@@ -1,0 +1,290 @@
+/* ==========================================================================
+   SprintIQ prototype design tokens
+   Derived from apps/web/src/styles/globals.css (indigo primary, zinc neutrals),
+   extended with surface layers, domain colors (status, priority, issue type)
+   and a motion scale. Every color below exists in a light and a dark value.
+   ========================================================================== */
+@import "tailwindcss" source("../");
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  /* Surfaces: canvas < surface < raised. "subtle"/"muted" are hover/pressed fills. */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-subtle: var(--subtle);
+  --color-muted: var(--muted);
+  --color-overlay: var(--overlay);
+
+  /* Lines */
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  /* Text */
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+
+  /* Brand */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-ring: var(--ring);
+
+  /* Feedback */
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  /* Issue types */
+  --color-type-epic: var(--type-epic);
+  --color-type-story: var(--type-story);
+  --color-type-task: var(--type-task);
+  --color-type-bug: var(--type-bug);
+  --color-type-subtask: var(--type-subtask);
+
+  /* Priorities */
+  --color-prio-urgent: var(--prio-urgent);
+  --color-prio-high: var(--prio-high);
+  --color-prio-medium: var(--prio-medium);
+  --color-prio-low: var(--prio-low);
+
+  /* Status categories */
+  --color-st-backlog: var(--st-backlog);
+  --color-st-todo: var(--st-todo);
+  --color-st-progress: var(--st-progress);
+  --color-st-review: var(--st-review);
+  --color-st-done: var(--st-done);
+  --color-st-canceled: var(--st-canceled);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+
+  --shadow-xs: var(--sh-xs);
+  --shadow-sm: var(--sh-sm);
+  --shadow-md: var(--sh-md);
+  --shadow-lg: var(--sh-lg);
+  --shadow-xl: var(--sh-xl);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-fade-in: fade-in 160ms var(--ease-out-expo);
+  --animate-fade-out: fade-out 120ms ease-in forwards;
+  --animate-scale-in: scale-in 180ms var(--ease-out-expo);
+  --animate-scale-out: scale-out 120ms ease-in forwards;
+  --animate-pop-in: pop-in 160ms var(--ease-out-expo);
+  --animate-slide-up: slide-up 260ms var(--ease-out-expo) both;
+  --animate-sheet-in: sheet-in 260ms var(--ease-out-expo);
+  --animate-sheet-out: sheet-out 180ms ease-in forwards;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f7f7f8;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --subtle: #f2f2f4;
+  --muted: #e9e9ec;
+  --overlay: rgb(9 9 11 / 0.36);
+
+  --line: #e6e6ea;
+  --line-strong: #d4d4da;
+
+  --fg: #111114;
+  --fg-2: #55555f;
+  --fg-3: #8a8a95;
+
+  --primary: #6366f1;
+  --primary-hover: #5457e5;
+  --primary-fg: #ffffff;
+  --primary-soft: rgb(99 102 241 / 0.1);
+  --ring: rgb(99 102 241 / 0.55);
+
+  --success: #16a34a;
+  --success-soft: rgb(22 163 74 / 0.1);
+  --warning: #d97706;
+  --warning-soft: rgb(217 119 6 / 0.11);
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.09);
+  --info: #0284c7;
+  --info-soft: rgb(2 132 199 / 0.1);
+
+  --type-epic: #8b5cf6;
+  --type-story: #16a34a;
+  --type-task: #3b82f6;
+  --type-bug: #e5484d;
+  --type-subtask: #64748b;
+
+  --prio-urgent: #e5484d;
+  --prio-high: #f76b15;
+  --prio-medium: #d4a20b;
+  --prio-low: #3b82f6;
+
+  --st-backlog: #a1a1aa;
+  --st-todo: #71717a;
+  --st-progress: #e2a00d;
+  --st-review: #8b5cf6;
+  --st-done: #16a34a;
+  --st-canceled: #a1a1aa;
+
+  --sh-xs: 0 1px 2px rgb(16 16 20 / 0.05);
+  --sh-sm: 0 1px 2px rgb(16 16 20 / 0.06), 0 1px 3px rgb(16 16 20 / 0.04);
+  --sh-md: 0 4px 12px -2px rgb(16 16 20 / 0.08), 0 2px 4px -2px rgb(16 16 20 / 0.05);
+  --sh-lg: 0 12px 32px -8px rgb(16 16 20 / 0.16), 0 4px 8px -4px rgb(16 16 20 / 0.06);
+  --sh-xl: 0 24px 64px -12px rgb(16 16 20 / 0.28), 0 0 0 1px rgb(16 16 20 / 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #09090b;
+  --surface: #111114;
+  --raised: #17171b;
+  --subtle: #1c1c21;
+  --muted: #26262c;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --line: #232329;
+  --line-strong: #32323a;
+
+  --fg: #ededf0;
+  --fg-2: #a3a3ad;
+  --fg-3: #6e6e79;
+
+  --primary: #7275f6;
+  --primary-hover: #8487f8;
+  --primary-fg: #ffffff;
+  --primary-soft: rgb(114 117 246 / 0.16);
+  --ring: rgb(129 132 248 / 0.6);
+
+  --success: #3fb96b;
+  --success-soft: rgb(63 185 107 / 0.14);
+  --warning: #f0a92a;
+  --warning-soft: rgb(240 169 42 / 0.14);
+  --danger: #f2555a;
+  --danger-soft: rgb(242 85 90 / 0.14);
+  --info: #38a8e8;
+  --info-soft: rgb(56 168 232 / 0.14);
+
+  --type-epic: #a283fa;
+  --type-story: #3fb96b;
+  --type-task: #5b9bf8;
+  --type-bug: #f2555a;
+  --type-subtask: #8b98ab;
+
+  --prio-urgent: #f2555a;
+  --prio-high: #ff8a3d;
+  --prio-medium: #e8bb32;
+  --prio-low: #5b9bf8;
+
+  --st-backlog: #6e6e79;
+  --st-todo: #a3a3ad;
+  --st-progress: #f0b429;
+  --st-review: #a283fa;
+  --st-done: #3fb96b;
+  --st-canceled: #6e6e79;
+
+  --sh-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --sh-sm: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --sh-md: 0 6px 16px -4px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --sh-lg: 0 16px 40px -8px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --sh-xl: 0 28px 72px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes scale-in { from { opacity: 0; transform: scale(0.96) translateY(4px) } to { opacity: 1; transform: none } }
+@keyframes scale-out { from { opacity: 1; transform: none } to { opacity: 0; transform: scale(0.97) } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(-4px) } to { opacity: 1; transform: none } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes sheet-in { from { transform: translateX(-100%) } to { transform: none } }
+@keyframes sheet-out { from { transform: none } to { transform: translateX(-100%) } }
+@keyframes panel-in { from { transform: translateX(100%) } to { transform: none } }
+@keyframes panel-out { from { transform: none } to { transform: translateX(100%) } }
+@keyframes shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+
+@layer base {
+  * { border-color: var(--line); }
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--primary-soft); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+
+  * { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--line-strong); border: 3px solid transparent; background-clip: padding-box; }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .skeleton {
+    background: linear-gradient(90deg, var(--subtle) 25%, var(--muted) 50%, var(--subtle) 75%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+  .bg-dots {
+    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  /* Stagger children into view: add .stagger to a parent. */
+  .stagger > * { animation: var(--animate-slide-up); }
+  .stagger > *:nth-child(2) { animation-delay: 30ms; }
+  .stagger > *:nth-child(3) { animation-delay: 60ms; }
+  .stagger > *:nth-child(4) { animation-delay: 90ms; }
+  .stagger > *:nth-child(5) { animation-delay: 120ms; }
+  .stagger > *:nth-child(6) { animation-delay: 150ms; }
+  .stagger > *:nth-child(n + 7) { animation-delay: 180ms; }
+}
+
+/* Sonner toasts, themed with the tokens above */
+[data-sonner-toaster] [data-sonner-toast] {
+  background: var(--raised) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sh-lg) !important;
+  border-radius: 12px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-description] { color: var(--fg-2) !important; }
+[data-sonner-toaster] [data-sonner-toast] [data-button] {
+  background: var(--primary) !important;
+  color: var(--primary-fg) !important;
+  border-radius: 6px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
