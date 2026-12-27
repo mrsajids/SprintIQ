@@ -3,7 +3,7 @@ import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { MAX_RANK_LENGTH, evenRanks, rankBetween } from "../lib/rank.js";
 import { Prisma } from "../generated/prisma/client.js";
 import type { MoveTaskData } from "../schemas/task.schemas.js";
-import { assertWorkspaceMember } from "./access.service.js";
+import { PERM, requirePermission } from "./access.service.js";
 import { logActivity, type ActivityEntry } from "./activity.service.js";
 import { issueInclude, toIssueDto } from "./task.service.js";
 
@@ -39,7 +39,7 @@ export async function moveTask(userId: string, taskId: string, input: MoveTaskDa
         select: { projectId: true, project: { select: { workspaceId: true } } },
     });
     if (!found) throw notFound("Task not found");
-    await assertWorkspaceMember(userId, found.project.workspaceId);
+    await requirePermission(userId, found.project.workspaceId, PERM.issueEdit, found.projectId);
 
     const result = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT 1 FROM "Project" WHERE id = ${found.projectId} FOR UPDATE`;

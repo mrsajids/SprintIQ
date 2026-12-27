@@ -26,7 +26,8 @@ function FilterPill({ children, onClear }: { children: ReactNode; onClear: () =>
 
 export function IssuesPage() {
   const { user } = useAuth()
-  const { workspace, projects, prefs, openNewIssue, openIssue, openIssueKey } = useShell()
+  const { workspace, projects, prefs, openNewIssue, openIssue, openIssueKey, can } = useShell()
+  const canCreate = projects.some((p) => can('issue.create', p.id))
   const split = prefs?.issueView === 'SPLIT'
   const { data: config } = useWorkspaceConfig(workspace?.id)
 
@@ -65,7 +66,7 @@ export function IssuesPage() {
     <Page
       title="Issues"
       description={query.isLoading ? 'Loading…' : `${total} issue${total === 1 ? '' : 's'}${activeFilters || search || typeId !== 'all' ? ' match' : ' across all projects'}`}
-      actions={<Button variant="primary" onClick={() => openNewIssue()} disabled={!projects.length}><Plus />New issue</Button>}
+      actions={canCreate && <Button variant="primary" onClick={() => openNewIssue()}><Plus />New issue</Button>}
       toolbar={
         <>
           <Tabs value={typeId} onValueChange={setTypeId}>
@@ -129,7 +130,7 @@ export function IssuesPage() {
               icon={<CircleDot />}
               title="No issues yet"
               description="Create the first issue for one of your projects."
-              action={projects.length ? <Button variant="primary" size="sm" onClick={() => openNewIssue()}><Plus />New issue</Button> : undefined}
+              action={canCreate ? <Button variant="primary" size="sm" onClick={() => openNewIssue()}><Plus />New issue</Button> : undefined}
             />
           ) : (
             <div className="py-16 text-center text-[13px] text-fg-3">No issues match these filters.</div>
@@ -150,10 +151,12 @@ export function IssuesPage() {
                     {g.status.name}
                     <span className="text-fg-3 tabular">{g.items.length}</span>
                   </button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`New issue in ${g.status.name}`}
-                    onClick={() => openNewIssue({ statusId: g.status.id, projectId: projectIds[0] })}>
-                    <Plus />
-                  </Button>
+                  {canCreate && (
+                    <Button variant="ghost" size="icon-sm" aria-label={`New issue in ${g.status.name}`}
+                      onClick={() => openNewIssue({ statusId: g.status.id, projectId: projectIds[0] })}>
+                      <Plus />
+                    </Button>
+                  )}
                 </div>
                 {!collapsed && g.items.map((i) => <IssueRow key={i.id} issue={i} onOpen={open} showStatus={false} active={i.key === openIssueKey} />)}
               </div>

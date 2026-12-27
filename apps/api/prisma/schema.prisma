@@ -120,9 +120,10 @@ model User {
   tasksReported   Task[]    @relation("TaskReporter")
   tasksAssigned   Task[]    @relation("TaskAssignee")
 
-  comments      Comment[]
-  activities    Activity[]     @relation("ActivityActor")
-  notifications Notification[] @relation("NotificationRecipient")
+  comments        Comment[]
+  activities      Activity[]     @relation("ActivityActor")
+  notifications   Notification[] @relation("NotificationRecipient")
+  invitationsSent Invitation[]   @relation("InvitationInviter")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -156,6 +157,7 @@ model Workspace {
   labels      Label[]
   projects    Project[]
   activities  Activity[]
+  invitations Invitation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -226,6 +228,7 @@ model Role {
   permissions    RolePermission[]
   members        WorkspaceMember[]
   projectMembers ProjectMember[]
+  invitations    Invitation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -245,6 +248,30 @@ model RolePermission {
 }
 
 /// Membership of a project. roleId = null means "inherit the workspace role".
+/// An invitation to join a workspace. Only a hash of the token is stored; the token itself is in the invite link.
+/// Revoking deletes the row; accepting keeps it as a record.
+model Invitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  /// Lowercased. Only a user signed in with this email can accept.
+  email       String
+  roleId      String
+  /// SHA-256 (hex) of the token.
+  tokenHash   String    @unique
+  invitedById String?
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workspaceId, email])
+}
+
 model ProjectMember {
   id        String  @id @default(cuid())
   projectId String
@@ -296,8 +323,8 @@ model WorkflowStatus {
   /// Status given to new issues.
   isInitial  Boolean        @default(false)
 
-  workflow    Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  tasks       Task[]
+  workflow        Workflow             @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  tasks           Task[]
   transitionsFrom WorkflowTransition[] @relation("TransitionFrom")
   transitionsTo   WorkflowTransition[] @relation("TransitionTo")
 

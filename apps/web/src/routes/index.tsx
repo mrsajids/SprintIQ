@@ -11,9 +11,12 @@ import { IssueFullPage } from '@/shell/issue/IssueDetail'
 import { BoardPage } from '@/screens/board/BoardPage'
 import { BacklogPage } from '@/screens/backlog/BacklogPage'
 import { SprintsPage } from '@/screens/sprints/SprintsPage'
+import { TeamPage } from '@/screens/team/TeamPage'
+import { InvitePage } from '@/screens/invite/InvitePage'
+import { ProjectMembersPage } from '@/screens/projects/ProjectMembersPage'
 
 const page = (id: string) => <PlaceholderPage key={id} id={id} />
-const projectPages = ['timeline', 'reports', 'members']
+const projectPages = ['timeline', 'reports']
 
 export const router = createBrowserRouter([
   {
@@ -28,6 +31,8 @@ export const router = createBrowserRouter([
     path: '/signup',
     element: <SignupPage />,
   },
+  // Public: shows the invitation signed out, accepts it signed in.
+  { path: '/invite/:token', element: <InvitePage /> },
   {
     // Protected workspace routes
     element: <PrivateRoute />,
@@ -46,8 +51,9 @@ export const router = createBrowserRouter([
           { path: '/p/:key/board', element: <BoardPage /> },
           { path: '/p/:key/backlog', element: <BacklogPage /> },
           { path: '/p/:key/sprints', element: <SprintsPage /> },
+          { path: '/p/:key/members', element: <ProjectMembersPage /> },
           ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
-          { path: '/team', element: page('team') },
+          { path: '/team', element: <TeamPage /> },
           { path: '/settings', element: page('settings') },
         ],
       },

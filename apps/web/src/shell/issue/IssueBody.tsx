@@ -31,6 +31,9 @@ const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Somethin
 
 /* ------------------------------ Small parts ------------------------------ */
 
+/** What the signed-in user may do to this issue. */
+interface Access { edit: boolean; create: boolean; comment: boolean; remove: boolean; moderate: boolean }
+
 function SectionTitle({ icon, children, aside }: { icon: ReactNode; children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center gap-2">
@@ -237,7 +240,7 @@ function DateField({ value, onChange, label }: { value: string | null; onChange:
 
 /* ------------------------------ Title & description ------------------------------ */
 
-function TitleEditor({ issue, save, wide, overlay }: { issue: IssueDetail; save: FieldProps['save']; wide: boolean; overlay: boolean }) {
+function TitleEditor({ issue, save, wide, overlay, readOnly }: { issue: IssueDetail; save: FieldProps['save']; wide: boolean; overlay: boolean; readOnly: boolean }) {
   const [draft, setDraft] = useState<string | null>(null)
   const Title = overlay ? D.Title : 'h1'
   const cls = cn('font-semibold leading-tight tracking-tight text-fg', wide ? 'text-[26px]' : 'text-xl')
@@ -246,6 +249,7 @@ function TitleEditor({ issue, save, wide, overlay }: { issue: IssueDetail; save:
     if (next && next !== issue.title) save({ title: next })
     setDraft(null)
   }
+  if (readOnly) return <Title className={cn(cls, 'mt-4')}>{issue.title}</Title>
   if (draft === null) {
     return (
       <Title className={cn(cls, 'mt-4 -mx-1.5 cursor-text rounded-md px-1.5 hover:bg-subtle/60')} onClick={() => setDraft(issue.title)} title="Click to edit">
@@ -274,7 +278,7 @@ function TitleEditor({ issue, save, wide, overlay }: { issue: IssueDetail; save:
   )
 }
 
-function DescriptionEditor({ issue, save }: { issue: IssueDetail; save: FieldProps['save'] }) {
+function DescriptionEditor({ issue, save, readOnly }: { issue: IssueDetail; save: FieldProps['save']; readOnly: boolean }) {
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => {
     const next = draft?.trim() ?? ''
@@ -283,7 +287,7 @@ function DescriptionEditor({ issue, save }: { issue: IssueDetail; save: FieldPro
   }
   return (
     <section className="mt-8">
-      <SectionTitle icon={<AlignLeft />} aside={draft === null && issue.description ? <Button variant="ghost" size="xs" onClick={() => setDraft(issue.description ?? '')}><Pencil />Edit</Button> : undefined}>
+      <SectionTitle icon={<AlignLeft />} aside={!readOnly && draft === null && issue.description ? <Button variant="ghost" size="xs" onClick={() => setDraft(issue.description ?? '')}><Pencil />Edit</Button> : undefined}>
         Description
       </SectionTitle>
       {draft !== null ? (
@@ -309,6 +313,8 @@ function DescriptionEditor({ issue, save }: { issue: IssueDetail; save: FieldPro
         </div>
       ) : issue.description ? (
         <RichText text={issue.description} />
+      ) : readOnly ? (
+        <p className="text-[13px] text-fg-3">No description.</p>
       ) : (
         <button onClick={() => setDraft('')} className="w-full rounded-lg border border-dashed border-line px-3.5 py-3 text-left text-[13px] text-fg-3 transition-colors hover:border-line-strong hover:text-fg-2">
           Add a description…
@@ -320,7 +326,7 @@ function DescriptionEditor({ issue, save }: { issue: IssueDetail; save: FieldPro
 
 /* ------------------------------ Children ------------------------------ */
 
-function ChildrenSection({ issue, config, go }: { issue: IssueDetail; config: WorkspaceConfig; go: (key: string) => void }) {
+function ChildrenSection({ issue, config, go, canCreate }: { issue: IssueDetail; config: WorkspaceConfig; go: (key: string) => void; canCreate: boolean }) {
   const { workspace } = useShell()
   const create = useCreateIssue(workspace?.id)
   const [title, setTitle] = useState<string | null>(null)
@@ -329,7 +335,7 @@ function ChildrenSection({ issue, config, go }: { issue: IssueDetail; config: Wo
 
   const items = isEpic ? issue.children : issue.subtasks
   const subtaskType = config.issueTypes.find((t) => t.level === 'SUBTASK')
-  const canAdd = isEpic || !!subtaskType
+  const canAdd = canCreate && (isEpic || !!subtaskType)
   const done = items.filter((c) => c.statusCategory === 'DONE' || c.statusCategory === 'CANCELED').length
   const label = isEpic ? 'Issues in this epic' : 'Subtasks'
 
@@ -426,7 +432,7 @@ function describe(a: ActivityRow, config: WorkspaceConfig, sprints: SprintRow[])
   }
 }
 
-function CommentItem({ comment, mine, workspaceId, taskId }: { comment: Comment; mine: boolean; workspaceId: string; taskId: string }) {
+function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { comment: Comment; canEdit: boolean; canDelete: boolean; workspaceId: string; taskId: string }) {
   const { edit, remove } = useCommentActions(workspaceId, taskId)
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => {
@@ -441,13 +447,13 @@ function CommentItem({ comment, mine, workspaceId, taskId }: { comment: Comment;
         <div className="flex items-center gap-1 text-xs">
           <span className="font-semibold text-fg">{comment.author.name}</span>
           <span className="text-fg-3">· {timeAgo(comment.createdAt)}{comment.editedAt && ' · edited'}</span>
-          {mine && draft === null && (
+          {(canEdit || canDelete) && draft === null && (
             <span className="ml-auto flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-              <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(comment.body)}><Pencil /></Button>
-              <Button variant="ghost" size="icon-xs" aria-label="Delete comment"
+              {canEdit && <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(comment.body)}><Pencil /></Button>}
+              {canDelete && <Button variant="ghost" size="icon-xs" aria-label="Delete comment"
                 onClick={() => window.confirm('Delete this comment?') && remove.mutate(comment.id, { onError: (e) => toast.error(errorText(e)) })}>
                 <Trash2 />
-              </Button>
+              </Button>}
             </span>
           )}
         </div>
@@ -472,7 +478,7 @@ function CommentItem({ comment, mine, workspaceId, taskId }: { comment: Comment;
   )
 }
 
-function ActivitySection({ issue, config, sprints }: { issue: IssueDetail; config: WorkspaceConfig; sprints: SprintRow[] }) {
+function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetail; config: WorkspaceConfig; sprints: SprintRow[]; access: Access }) {
   const { user } = useAuth()
   const { workspace } = useShell()
   const comments = useComments(issue.id)
@@ -503,7 +509,9 @@ function ActivitySection({ issue, config, sprints }: { issue: IssueDetail; confi
         <ol className="relative space-y-5 before:absolute before:bottom-3 before:left-[13px] before:top-3 before:w-px before:bg-line">
           {entries.map((e) =>
             e.comment ? (
-              <CommentItem key={e.comment.id} comment={e.comment} mine={e.comment.author.id === user?.id} workspaceId={workspace!.id} taskId={issue.id} />
+              <CommentItem key={e.comment.id} comment={e.comment} workspaceId={workspace!.id} taskId={issue.id}
+                canEdit={e.comment.author.id === user?.id && access.comment}
+                canDelete={(e.comment.author.id === user?.id && access.comment) || access.moderate} />
             ) : (
               <li key={e.row!.id} className="relative flex items-center gap-3 text-[13px] text-fg-2">
                 <span className="flex size-[27px] shrink-0 items-center justify-center">
@@ -516,6 +524,9 @@ function ActivitySection({ issue, config, sprints }: { issue: IssueDetail; confi
               </li>
             ),
           )}
+          {!access.comment ? (
+            <li className="relative pl-10 text-[12.5px] text-fg-3">Your role can't comment in this project.</li>
+          ) : (
           <li className="relative flex gap-3">
             {user && <Avatar member={user} size="lg" className="size-[27px] ring-4 ring-surface" />}
             <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface shadow-app-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
@@ -535,6 +546,7 @@ function ActivitySection({ issue, config, sprints }: { issue: IssueDetail; confi
               </div>
             </div>
           </li>
+          )}
         </ol>
       )}
     </section>
@@ -545,7 +557,7 @@ function ActivitySection({ issue, config, sprints }: { issue: IssueDetail; confi
 
 export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode: BodyMode; onClose?: () => void }) {
   const navigate = useNavigate()
-  const { workspace, projects, openIssue } = useShell()
+  const { workspace, projects, openIssue, can } = useShell()
   const { data: config } = useWorkspaceConfig(workspace?.id)
   const { data: issue, isLoading, error } = useIssue(workspace?.id, issueKey)
   const update = useUpdateIssue(workspace?.id)
@@ -582,6 +594,13 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
   // Links inside the full page navigate between pages; elsewhere they swap the panel content.
   const go = (key: string) => (mode === 'page' ? navigate(`/issues/${key}`) : openIssue(key))
   const fields: FieldProps = { issue, config, save }
+  const access: Access = {
+    edit: can('issue.edit', issue.projectId),
+    create: can('issue.create', issue.projectId),
+    comment: can('comment.create', issue.projectId),
+    remove: can('issue.delete', issue.projectId),
+    moderate: can('member.manage'),
+  }
   const finished = issue.statusCategory === 'DONE' || issue.statusCategory === 'CANCELED'
 
   const deleteIssue = () => {
@@ -597,8 +616,9 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
     })
   }
 
+  // A disabled fieldset turns every property picker and date input read-only at once.
   const properties = (
-    <div className="space-y-5">
+    <fieldset disabled={!access.edit} className="contents"><div className="space-y-5">
       <Group title="Properties">
         <Row icon={<CircleDot />} label="Status"><StatusField {...fields} workflowId={project?.workflowId} /></Row>
         <Row icon={<Hash />} label="Priority"><PriorityField {...fields} /></Row>
@@ -624,12 +644,12 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
         <Row icon={<Clock />} label="Created"><span className="px-1.5 text-fg-2">{timeAgo(issue.createdAt)}</span></Row>
         <Row icon={<Clock />} label="Updated"><span className="px-1.5 text-fg-2">{timeAgo(issue.updatedAt)}</span></Row>
       </Group>
-    </div>
+    </div></fieldset>
   )
 
   // Narrow layouts (drawer, split): a compact two-column summary instead of the side column.
   const compact = (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+    <fieldset disabled={!access.edit} className="contents"><div className="grid grid-cols-2 gap-x-4 gap-y-3">
       <Cell label="Assignee"><AssigneeField {...fields} /></Cell>
       <Cell label="Priority"><PriorityField {...fields} /></Cell>
       <Cell label="Sprint"><SprintField {...fields} sprints={sprints} /></Cell>
@@ -637,7 +657,7 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
       {issue.type.level === 'STANDARD' && <Cell label="Epic"><EpicField {...fields} epics={epics} go={go} /></Cell>}
       <Cell label="Due"><DateField label="Due date" value={issue.dueDate} onChange={(v) => save({ dueDate: v })} /></Cell>
       <div className="col-span-2"><Cell label="Labels"><LabelsField {...fields} /></Cell></div>
-    </div>
+    </div></fieldset>
   )
 
   return (
@@ -662,12 +682,14 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
               <Button variant="ghost" size="icon-xs" aria-label="Open full page" onClick={() => navigate(`/issues/${issue.key}`)}><Maximize2 /></Button>
             </Tooltip>
           )}
-          <Menu>
-            <MenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label="More actions"><MoreHorizontal /></Button></MenuTrigger>
-            <MenuContent align="end" className="w-44">
-              <MenuItem danger onSelect={deleteIssue}><Trash2 />Delete issue</MenuItem>
-            </MenuContent>
-          </Menu>
+          {access.remove && (
+            <Menu>
+              <MenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label="More actions"><MoreHorizontal /></Button></MenuTrigger>
+              <MenuContent align="end" className="w-44">
+                <MenuItem danger onSelect={deleteIssue}><Trash2 />Delete issue</MenuItem>
+              </MenuContent>
+            </Menu>
+          )}
           {onClose && <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}><X /></Button>}
         </div>
       </div>
@@ -675,12 +697,12 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={cn(wide && 'grid lg:grid-cols-[minmax(0,1fr)_320px]')}>
           <div className={cn('min-w-0 px-6 py-6', wide && 'lg:px-10 lg:py-8')}>
-            <div className="flex flex-wrap items-center gap-2">
+            <fieldset disabled={!access.edit} className="flex flex-wrap items-center gap-2">
               <TypeField {...fields} />
               <StatusField {...fields} workflowId={project?.workflowId} pill />
               {!wide && <PriorityField {...fields} />}
-            </div>
-            <TitleEditor key={issue.id} issue={issue} save={save} wide={wide} overlay={overlay} />
+            </fieldset>
+            <TitleEditor key={issue.id} issue={issue} save={save} wide={wide} overlay={overlay} readOnly={!access.edit} />
             <p className={cn('mt-2 text-[12.5px] text-fg-3', finished && 'text-success')}>
               Opened {timeAgo(issue.createdAt)} by <span className="text-fg-2">{issue.createdBy.name}</span>
               {issue.assignee && <> · assigned to <span className="text-fg-2">{issue.assignee.name}</span></>}
@@ -688,9 +710,9 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
 
             {!wide && <div className="mt-5 rounded-xl border border-line bg-canvas/40 p-3">{compact}</div>}
 
-            <DescriptionEditor key={`d-${issue.id}`} issue={issue} save={save} />
-            <ChildrenSection key={`c-${issue.id}`} issue={issue} config={config} go={go} />
-            <ActivitySection issue={issue} config={config} sprints={sprints} />
+            <DescriptionEditor key={`d-${issue.id}`} issue={issue} save={save} readOnly={!access.edit} />
+            <ChildrenSection key={`c-${issue.id}`} issue={issue} config={config} go={go} canCreate={access.create} />
+            <ActivitySection issue={issue} config={config} sprints={sprints} access={access} />
           </div>
 
           {wide && (

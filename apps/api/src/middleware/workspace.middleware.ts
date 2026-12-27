@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import prisma from "../lib/prisma.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { requireUserId } from "../lib/validate.js";
-import { assertWorkspaceMember } from "../services/access.service.js";
+import { assertWorkspaceMember, requirePermission, type PermissionKey } from "../services/access.service.js";
 import type { Workspace, WorkspaceMember } from "../generated/prisma/client.js";
 
 declare global {
@@ -32,4 +32,12 @@ export async function workspaceMemberMiddleware(req: Request, _res: Response, ne
     req.workspace = workspace;
     req.workspaceMember = await assertWorkspaceMember(userId, workspaceId);
     next();
+}
+
+/** Use after workspaceMemberMiddleware: requires a workspace-level permission. */
+export function requireWorkspacePermission(key: PermissionKey) {
+    return async (req: Request, _res: Response, next: NextFunction) => {
+        await requirePermission(requireUserId(req), req.workspace!.id, key);
+        next();
+    };
 }

@@ -4,7 +4,7 @@ import { rankAfter } from "../lib/rank.js";
 import { TaskStatus, type ProjectBoard } from "@sprintiq/shared-types";
 import type { IssueTypeLevel, Prisma } from "../generated/prisma/client.js";
 import type { CreateTaskData, ListIssuesQuery, UpdateTaskData } from "../schemas/task.schemas.js";
-import { assertWorkspaceMember, getProjectForMember } from "./access.service.js";
+import { PERM, assertWorkspaceMember, getProjectForMember, requirePermission, type PermissionKey } from "./access.service.js";
 import { logActivity, type ActivityEntry } from "./activity.service.js";
 import {
     CATEGORY_TO_LEGACY,
@@ -152,7 +152,7 @@ function checkHierarchy({ level, parentId, epicId }: Hierarchy) {
 /* ---------------------------------- Create --------------------------------- */
 
 export async function createTask(userId: string, projectId: string, input: CreateTaskData) {
-    const { id } = await getProjectForMember(userId, projectId);
+    const { id } = await getProjectForMember(userId, projectId, PERM.issueCreate);
 
     const created = await prisma.$transaction(async (tx) => {
         // Incrementing the counter locks the project row, so numbers never collide.
@@ -207,13 +207,15 @@ export async function createTask(userId: string, projectId: string, input: Creat
 
 /* ---------------------------------- Read ---------------------------------- */
 
-async function loadTaskForMember(userId: string, taskId: string) {
+/** Reads need membership only; changes need the given permission on the task's project. */
+async function loadTaskForMember(userId: string, taskId: string, permission?: PermissionKey) {
     const task = await prisma.task.findUnique({
         where: { id: taskId },
         select: { id: true, projectId: true, project: { select: { workspaceId: true, workflowId: true, key: true } } },
     });
     if (!task) throw notFound("Task not found");
-    await assertWorkspaceMember(userId, task.project.workspaceId);
+    if (permission) await requirePermission(userId, task.project.workspaceId, permission, task.projectId);
+    else await assertWorkspaceMember(userId, task.project.workspaceId);
     return task;
 }
 
@@ -325,7 +327,7 @@ const ACTION_FOR: Partial<Record<string, ActivityEntry["action"]>> = { assigneeI
 const asText = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
 
 export async function updateTask(userId: string, taskId: string, input: UpdateTaskData) {
-    const { project } = await loadTaskForMember(userId, taskId);
+    const { project } = await loadTaskForMember(userId, taskId, PERM.issueEdit);
 
     const updated = await prisma.$transaction(async (tx) => {
         const before = await tx.task.findUniqueOrThrow({
@@ -403,7 +405,7 @@ export async function updateTask(userId: string, taskId: string, input: UpdateTa
 
 /** Deletes the issue and its subtasks; issues in a deleted epic just leave the epic. */
 export async function deleteTask(userId: string, taskId: string) {
-    const { project, projectId } = await loadTaskForMember(userId, taskId);
+    const { project, projectId } = await loadTaskForMember(userId, taskId, PERM.issueDelete);
     await prisma.$transaction(async (tx) => {
         const task = await tx.task.findUniqueOrThrow({ where: { id: taskId }, select: { number: true, title: true } });
         await tx.task.delete({ where: { id: taskId } });

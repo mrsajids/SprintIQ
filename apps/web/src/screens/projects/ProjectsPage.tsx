@@ -64,7 +64,7 @@ function ProjectCard({ p, workspaceId }: { p: ProjectSummary; workspaceId: strin
 const ROW = 'grid grid-cols-[minmax(0,2fr)_110px_minmax(0,1fr)_140px_110px_32px] items-center gap-4'
 
 export function ProjectsPage() {
-  const { workspace, projects } = useShell()
+  const { workspace, projects, can } = useShell()
   const [view, setView] = useState('grid')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -79,7 +79,7 @@ export function ProjectsPage() {
     <Page
       title="Projects"
       description={`${projects.length} project${projects.length === 1 ? '' : 's'} · ${onTrack} on track`}
-      actions={<Button variant="primary" onClick={() => setOpen(true)}><Plus />New project</Button>}
+      actions={can('project.create') && <Button variant="primary" onClick={() => setOpen(true)}><Plus />New project</Button>}
       toolbar={
         <>
           <div className="w-64"><Input icon={<Search />} placeholder="Filter projects…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -98,7 +98,7 @@ export function ProjectsPage() {
             icon={<FolderKanban />}
             title="No projects yet"
             description="Create a project to start tracking issues and sprints."
-            action={<Button variant="primary" size="sm" onClick={() => setOpen(true)}><Plus />New project</Button>}
+            action={can('project.create') && <Button variant="primary" size="sm" onClick={() => setOpen(true)}><Plus />New project</Button>}
           />
         </Card>
       ) : shown.length === 0 ? (

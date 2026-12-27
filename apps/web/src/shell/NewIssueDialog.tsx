@@ -13,11 +13,13 @@ const NONE = 'none'
 const ESTIMATES = [NONE, '1', '2', '3', '5', '8', '13']
 
 function NewIssueForm({ defaults }: { defaults: NewIssueDefaults }) {
-  const { workspace, projects, project: current, closeNewIssue, openIssue } = useShell()
+  const { workspace, projects: allProjects, project: current, closeNewIssue, openIssue, can } = useShell()
+  const projects = allProjects.filter((p) => can('issue.create', p.id))
   const { data: config } = useWorkspaceConfig(workspace?.id)
   const create = useCreateIssue(workspace?.id)
 
-  const [projectId, setProjectId] = useState(defaults.projectId ?? current?.id ?? projects[0]?.id ?? '')
+  const allowed = (id: string | undefined) => (id && projects.some((p) => p.id === id) ? id : undefined)
+  const [projectId, setProjectId] = useState(allowed(defaults.projectId) ?? allowed(current?.id) ?? projects[0]?.id ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [typeId, setTypeId] = useState<string | null>(defaults.typeId ?? null)

@@ -3,8 +3,6 @@ import type {
   Workspace,
   WorkspaceSummary,
   CreateWorkspaceRequest,
-  InviteWorkspaceMemberRequest,
-  InviteWorkspaceMemberResponse,
 } from '../types'
 
 /**
@@ -28,22 +26,6 @@ export async function createWorkspace(
     method: 'POST',
     body: JSON.stringify({
       name: payload.name.trim(),
-    }),
-  })
-}
-
-/**
- * Invite an existing user to a workspace by email.
- * POST /api/workspaces/:id/invite
- */
-export async function inviteWorkspaceMember(
-  workspaceId: string,
-  payload: InviteWorkspaceMemberRequest
-): Promise<InviteWorkspaceMemberResponse> {
-  return apiFetch<InviteWorkspaceMemberResponse>(`/workspaces/${workspaceId}/invite`, {
-    method: 'POST',
-    body: JSON.stringify({
-      email: payload.email.trim(),
     }),
   })
 }

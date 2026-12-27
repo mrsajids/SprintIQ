@@ -8,7 +8,7 @@ import {
     type StartSprintData,
     type UpdateSprintData,
 } from "../schemas/sprint.schemas.js";
-import { assertWorkspaceMember, getProjectForMember } from "./access.service.js";
+import { PERM, getProjectForMember, requirePermission } from "./access.service.js";
 import { logActivity } from "./activity.service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -39,13 +39,14 @@ async function withStats<T extends { id: string }>(sprints: T[]) {
     });
 }
 
+/** Every caller changes the sprint, so this requires sprint.manage on its project. */
 async function loadSprint(userId: string, sprintId: string) {
     const sprint = await prisma.sprint.findUnique({
         where: { id: sprintId },
         include: { project: { select: { id: true, key: true, workspaceId: true } } },
     });
     if (!sprint) throw notFound("Sprint not found");
-    await assertWorkspaceMember(userId, sprint.project.workspaceId);
+    await requirePermission(userId, sprint.project.workspaceId, PERM.sprintManage, sprint.project.id);
     return sprint;
 }
 
@@ -69,7 +70,7 @@ export async function getProjectSprints(userId: string, projectId: string) {
 /* --------------------------------- Create --------------------------------- */
 
 export async function createSprint(userId: string, projectId: string, input: CreateSprintData) {
-    const { id } = await getProjectForMember(userId, projectId);
+    const { id } = await getProjectForMember(userId, projectId, PERM.sprintManage);
 
     const created = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT 1 FROM "Project" WHERE id = ${id} FOR UPDATE`;

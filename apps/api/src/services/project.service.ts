@@ -3,7 +3,7 @@ import { badRequest, conflict } from "../lib/errors.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { firstFree, projectKeyBase } from "../lib/naming.js";
 import type { CreateProjectData, UpdateProjectData } from "../schemas/project.schemas.js";
-import { getProjectForMember } from "./access.service.js";
+import { PERM, getProjectForMember } from "./access.service.js";
 import { getDefaultWorkflowId } from "./lookup.service.js";
 
 async function uniqueProjectKey(workspaceId: string, name: string) {
@@ -117,8 +117,12 @@ export async function getProject(userId: string, projectId: string) {
 }
 
 export async function updateProject(userId: string, projectId: string, input: UpdateProjectData) {
-    const { workspaceId } = await getProjectForMember(userId, projectId);
     const { archived, leadId, ...fields } = input;
+    // Archiving needs project.delete; every other field needs project.edit.
+    const { workspaceId } = await getProjectForMember(userId, projectId, archived !== undefined ? PERM.projectDelete : PERM.projectEdit);
+    if (archived !== undefined && Object.values({ leadId, ...fields }).some((v) => v !== undefined)) {
+        await getProjectForMember(userId, projectId, PERM.projectEdit);
+    }
 
     if (leadId) {
         const member = await prisma.workspaceMember.findUnique({
