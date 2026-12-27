@@ -25,7 +25,7 @@ async function sprintLength(tx: Tx | typeof prisma, workspaceId: string) {
 }
 
 /** Sprint plus issue counts and points (done = DONE or CANCELED). */
-async function withStats<T extends { id: string }>(sprints: T[]) {
+export async function withStats<T extends { id: string }>(sprints: T[]) {
     if (!sprints.length) return [];
     const rows = await prisma.task.findMany({
         where: { sprintId: { in: sprints.map((s) => s.id) }, parentId: null },

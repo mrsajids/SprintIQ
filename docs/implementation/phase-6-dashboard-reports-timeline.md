@@ -5,8 +5,8 @@ Branch: `feat/phase-6-dashboard-reports`
 | Part | What | Status |
 |---|---|---|
 | A. Notifications | Created from activity, list/unread/read API, top-bar bell, @-mentions in comments | Done (smoke test pending) |
-| B. Email | Invite emails over SMTP, logged to the console when SMTP isn't set | Pending (needs `nodemailer`) |
-| C. Dashboard | Stat tiles, my work, active sprints, workload, recent activity | Pending |
+| B. Email | Invite emails over SMTP, logged to the console when SMTP isn't set | Skipped for now (copy-link invites keep working) |
+| C. Dashboard | Stat tiles, my work, active sprints, workload, recent activity | Done |
 | D. Reports | Burndown, velocity, breakdowns per project | Pending |
 | E. Timeline | Milestones, dependencies, Gantt chart | Pending |
 
@@ -90,3 +90,42 @@ Notifications belong to a person but are listed per workspace, through their act
 - Move the issue on the board as diego. Alex, the reporter, gets "moved it to …".
 - Start or complete a sprint, and assignees get a sprint notification that opens the Sprints page.
 - Mark all as read clears the badge. The Unread tab says "You're all caught up."
+
+## C. Dashboard
+
+### API
+
+`GET /api/workspaces/:id/dashboard` (any member), in `services/dashboard.service.ts`, returns `{ stats, activeSprints, activity }`.
+
+- **stats** count issues in projects that aren't archived, leaving out epics:
+  - `open`: not done or canceled;
+  - `inProgress`: In progress or Review;
+  - `overdue`: open with a due date before today;
+  - `doneLast7` and `donePrev7`: by `completedAt`.
+- **activeSprints** lists the active sprint of every active project, with counts, points (top-level issues, as on the board), dates and the project. It reuses `withStats` from the sprint service.
+- **activity** holds the latest 20 rows of `CREATED`, `STATUS_CHANGED`, `ASSIGNED`, `COMMENTED`, `SPRINT_STARTED`, `SPRINT_COMPLETED` and `DELETED`. Field-by-field edits and sprint moves are left out so they don't drown the feed. The server resolves status, assignee and sprint names, comment excerpts (mentions as `@Name`), and the key and title of deleted issues.
+
+"My work" uses the issues endpoint (`assigneeId=me`, open categories), and workload uses the members endpoint. Neither needed new code.
+
+### Screen (`screens/dashboard/DashboardPage.tsx`, `/dashboard`)
+
+It follows the chart guidelines: the numbers are stat tiles and the ratios are meters, so there are no chart types or categorical colours to validate.
+
+- **Stat tiles:** Open issues (with how many are yours), In progress, Overdue (with how many are yours, and a warning icon), and Done in the last 7 days. The Done tile shows the change against the 7 days before, in green for up and red for down, with an arrow.
+- **My work:** your open issues, soonest due first, as issue rows (up to 12, then a link to Issues).
+- **Recent activity:** a sentence per event, such as "Priya moved ATL-3 to In Review", with comment excerpts. Clicking opens the issue.
+- **Active sprints:** a meter list with sprint name, days left (red when overdue), done against total points, and a tooltip with counts. Each row links to the board.
+- **Team workload:** a meter list of open points against capacity, sorted by load.
+  - The fill colour shows severity: accent below 80%, warning from 80% to 100%, danger above.
+  - The track is a lighter step of the same colour.
+  - Over capacity also shows a warning icon and the words "Over capacity", so colour is never the only signal.
+- The dashboard refreshes every 60 s while the tab is visible.
+
+### Tests
+
+- `test/db/dashboard.dbtest.ts`, 3 tests:
+  - stats leave out epics and archived projects, and count overdue and done windows;
+  - active sprint stats;
+  - feed order, filtering and resolved names.
+- DB suite: 65/65.
+- Screenshots of the real app against a seeded throwaway database (Playwright in the scratchpad, not in the repo), in light mode as alex and diego and in dark mode as diego. No console errors. They led to one fix: space under the card headers.

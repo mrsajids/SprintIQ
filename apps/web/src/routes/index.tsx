@@ -12,6 +12,7 @@ import { BoardPage } from '@/screens/board/BoardPage'
 import { BacklogPage } from '@/screens/backlog/BacklogPage'
 import { SprintsPage } from '@/screens/sprints/SprintsPage'
 import { TeamPage } from '@/screens/team/TeamPage'
+import { DashboardPage } from '@/screens/dashboard/DashboardPage'
 import { InvitePage } from '@/screens/invite/InvitePage'
 import { ProjectMembersPage } from '@/screens/projects/ProjectMembersPage'
 
@@ -43,7 +44,7 @@ export const router = createBrowserRouter([
         // App shell. Remaining placeholder screens fill in over Phases 5-7.
         element: <AppShell />,
         children: [
-          { path: '/dashboard', element: page('dashboard') },
+          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/issues', element: <IssuesPage /> },
           { path: '/issues/:issueKey', element: <IssueFullPage /> },
           { path: '/projects', element: <ProjectsPage /> },
