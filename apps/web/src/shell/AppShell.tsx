@@ -3,15 +3,15 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Dialog as D } from 'radix-ui'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeftRight, Check, ChevronDown, ChevronsUpDown, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeft, PanelLeftClose, Plus, Sun,
+  ArrowLeftRight, Check, PanelRight, ChevronDown, ChevronsUpDown, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeft, PanelLeftClose, Plus, Sun,
 } from 'lucide-react'
 import { cn, colorFor } from '@/lib/utils'
 import { qk } from '@/lib/query'
 import { useAuth } from '@/features/auth'
 import { useTheme } from '@/components/common/ThemeProvider'
 import { CreateWorkspaceDialog } from '@/features/workspaces'
-import { CreateProjectDialog } from '@/features/projects'
-import type { ThemePreference } from '@/features/app-config'
+import { NewProjectDialog } from '@/screens/projects/NewProjectDialog'
+import type { IssueViewMode, ThemePreference } from '@/features/app-config'
 import { Logo, LogoMark } from '@/design/logo'
 import {
   Avatar, Button, EmptyState, Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub,
@@ -19,6 +19,8 @@ import {
 } from '@/design/ui'
 import { MAIN_NAV, PROJECT_NAV, WORKSPACE_NAV, resolveTo, type NavEntry } from './nav'
 import { ShellProvider, useShell } from './shell-context'
+import { NewIssueDialog } from './NewIssueDialog'
+import { ISSUE_VIEWS, IssueOverlay } from './issue/IssueDetail'
 
 type Dialogs = { workspace: boolean; project: boolean }
 
@@ -66,6 +68,7 @@ function SectionLabel({ children, collapsed }: { children: ReactNode; collapsed:
 function SidebarContent({ collapsed, onNavigate, openDialog }: { collapsed: boolean; onNavigate?: () => void; openDialog: (d: keyof Dialogs) => void }) {
   const { workspaces, workspace, projects, project, switchWorkspace, savePrefs } = useShell()
   const navigate = useNavigate()
+  const favorites = projects.filter((p) => p.isFavorite)
 
   return (
     <div className="flex h-full flex-col">
@@ -157,6 +160,25 @@ function SidebarContent({ collapsed, onNavigate, openDialog }: { collapsed: bool
         <div className="space-y-px">
           {WORKSPACE_NAV.map((e) => <NavItem key={e.id} entry={e} projectKey={project?.key} collapsed={collapsed} onNavigate={onNavigate} />)}
         </div>
+
+        {!collapsed && favorites.length > 0 && (
+          <>
+            <SectionLabel collapsed={false}>Favorites</SectionLabel>
+            <div className="space-y-px">
+              {favorites.map((p) => (
+                <Link
+                  key={p.id}
+                  to={`/p/${p.key}/board`}
+                  onClick={onNavigate}
+                  className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-fg-2 transition-colors hover:bg-subtle hover:text-fg"
+                >
+                  <ProjectIcon icon={p.icon} color={p.color} size="xs" />
+                  <span className="truncate">{p.name}</span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
       </nav>
 
       {/* Footer */}
@@ -237,6 +259,7 @@ function UserMenu({ theme, change }: ReturnType<typeof useThemePreference>) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { prefs, savePrefs } = useShell()
   if (!user) return null
   const me = { id: user.id, name: user.name }
   return (
@@ -265,6 +288,19 @@ function UserMenu({ theme, change }: ReturnType<typeof useThemePreference>) {
             </MenuRadioGroup>
           </MenuSubContent>
         </MenuSub>
+        <MenuSub>
+          <MenuSubTrigger><PanelRight />Open issues as</MenuSubTrigger>
+          <MenuSubContent className="w-64">
+            <MenuRadioGroup value={prefs?.issueView ?? 'DRAWER'} onValueChange={(v) => savePrefs({ issueView: v as IssueViewMode })}>
+              {ISSUE_VIEWS.map((m) => (
+                <MenuRadioItem key={m.value} value={m.value}>
+                  <m.icon className="size-4 text-fg-3" />
+                  <span className="min-w-0"><span className="block">{m.label}</span><span className="block text-[11px] text-fg-3">{m.hint}</span></span>
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuSubContent>
+        </MenuSub>
         <MenuSeparator />
         <MenuItem
           onSelect={async () => {
@@ -283,6 +319,7 @@ function UserMenu({ theme, change }: ReturnType<typeof useThemePreference>) {
 function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const crumbs = useCrumbs()
   const themePref = useThemePreference()
+  const { projects, openNewIssue } = useShell()
   return (
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur-md md:px-4">
       <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onOpenNav} aria-label="Open navigation">
@@ -302,6 +339,13 @@ function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
         ))}
       </ol>
       <div className="ml-auto flex items-center gap-1">
+        {projects.length > 0 && (
+          <Tooltip content="New issue" shortcut={['C']}>
+            <Button variant="primary" size="sm" onClick={() => openNewIssue()} className="mr-1">
+              <Plus /> <span className="hidden sm:inline">New issue</span>
+            </Button>
+          </Tooltip>
+        )}
         <ThemeToggle {...themePref} />
         <UserMenu {...themePref} />
       </div>
@@ -313,9 +357,21 @@ function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
 
 function ShellLayout() {
   const { pathname } = useLocation()
-  const navigate = useNavigate()
   const client = useQueryClient()
-  const { prefs, workspace, loading, switchWorkspace } = useShell()
+  const { prefs, workspace, projects, loading, switchWorkspace, openNewIssue } = useShell()
+
+  // "C" opens the new-issue dialog, unless the user is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key.toLowerCase() !== 'c' || e.metaKey || e.ctrlKey || e.altKey || !projects.length) return
+      if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || document.querySelector('[role="dialog"]')) return
+      e.preventDefault()
+      openNewIssue()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [projects.length, openNewIssue])
   const [mobileNav, setMobileNav] = useState(false)
   const [dialogs, setDialogs] = useState<Dialogs>({ workspace: false, project: false })
   const collapsed = prefs?.sidebarCollapsed ?? false
@@ -360,18 +416,9 @@ function ShellLayout() {
           switchWorkspace(ws.id)
         }}
       />
-      {workspace && (
-        <CreateProjectDialog
-          open={dialogs.project}
-          onOpenChange={setDialog('project')}
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-          onCreated={(p) => {
-            client.invalidateQueries({ queryKey: qk.projects(workspace.id) })
-            if (p.key) navigate(`/p/${p.key}/board`)
-          }}
-        />
-      )}
+      {workspace && <NewProjectDialog open={dialogs.project} onOpenChange={setDialog('project')} workspaceId={workspace.id} />}
+      <NewIssueDialog />
+      <IssueOverlay />
     </div>
   )
 }

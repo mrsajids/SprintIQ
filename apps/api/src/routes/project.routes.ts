@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { create } from "../controllers/project.controller.js";
+import { create, favorite, getOne, unfavorite, update } from "../controllers/project.controller.js";
 import {
     create as createTaskController,
     getBoard as getBoardController,
@@ -14,6 +14,10 @@ import { workspaceMemberMiddleware } from "../middleware/workspace.middleware.js
 const router = Router();
 
 router.post("/", authMiddleware, workspaceMemberMiddleware, create);
+router.get("/:id", authMiddleware, getOne);
+router.patch("/:id", authMiddleware, update);
+router.put("/:id/favorite", authMiddleware, favorite);
+router.delete("/:id/favorite", authMiddleware, unfavorite);
 router.post("/:id/tasks", authMiddleware, createTaskController);
 router.get("/:id/board", authMiddleware, getBoardController);
 router.get("/:id/sprints", authMiddleware, listSprintsController);

@@ -8,7 +8,9 @@
     "prisma:generate": "prisma generate",
     "build": "npm run prisma:generate && tsc",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "tsx prisma/seed.ts",
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

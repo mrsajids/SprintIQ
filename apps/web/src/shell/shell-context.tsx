@@ -1,23 +1,35 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { qk } from '@/lib/query'
 import { getWorkspaces, type WorkspaceSummary } from '@/features/workspaces'
-import { getWorkspaceProjects, type Project } from '@/features/projects'
+import { apiFetch } from '@/api'
+import type { ProjectSummary } from '@/features/projects'
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/app-config'
 
 interface ShellState {
   prefs: Preferences | undefined
   workspaces: WorkspaceSummary[]
   workspace: WorkspaceSummary | null
-  projects: Project[]
+  projects: ProjectSummary[]
   /** Project in the URL, else the last one used, else the first. */
-  project: Project | null
+  project: ProjectSummary | null
   loading: boolean
   switchWorkspace: (id: string) => void
   savePrefs: (patch: Partial<Preferences>) => void
+  /** The shared "New issue" dialog; defaults pre-fill it. */
+  newIssue: NewIssueDefaults | null
+  openNewIssue: (defaults?: NewIssueDefaults) => void
+  closeNewIssue: () => void
+  /** Key of the issue shown in the drawer / modal / split pane (`?issue=` in the URL). */
+  openIssueKey: string | null
+  /** Opens an issue the way the user's "Open issues as" preference says. */
+  openIssue: (key: string) => void
+  closeIssue: () => void
 }
+
+export interface NewIssueDefaults { projectId?: string; statusId?: string; typeId?: string }
 
 const ShellContext = createContext<ShellState | null>(null)
 
@@ -37,7 +49,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
 
   const projQuery = useQuery({
     queryKey: qk.projects(workspace?.id ?? ''),
-    queryFn: () => getWorkspaceProjects(workspace!.id),
+    queryFn: () => apiFetch<ProjectSummary[]>(`/workspaces/${workspace!.id}/projects`),
     enabled: !!workspace,
   })
   const projects = useMemo(() => projQuery.data ?? [], [projQuery.data])
@@ -61,6 +73,22 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     [mutate, navigate],
   )
 
+  const [params, setParams] = useSearchParams()
+  const openIssueKey = params.get('issue')
+  const issueView = prefs?.issueView ?? 'DRAWER'
+  const openIssue = useCallback(
+    (key: string) => {
+      if (issueView === 'PAGE') return navigate(`/issues/${key}`)
+      setParams((p) => { p.set('issue', key); return p })
+    },
+    [issueView, navigate, setParams],
+  )
+  const closeIssue = useCallback(() => setParams((p) => { p.delete('issue'); return p }), [setParams])
+
+  const [newIssue, setNewIssue] = useState<NewIssueDefaults | null>(null)
+  const openNewIssue = useCallback((defaults: NewIssueDefaults = {}) => setNewIssue(defaults), [])
+  const closeNewIssue = useCallback(() => setNewIssue(null), [])
+
   const value: ShellState = {
     prefs,
     workspaces,
@@ -70,6 +98,12 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     loading: prefsQuery.isLoading || wsQuery.isLoading || (!!workspace && projQuery.isLoading),
     switchWorkspace,
     savePrefs,
+    newIssue,
+    openNewIssue,
+    closeNewIssue,
+    openIssueKey,
+    openIssue,
+    closeIssue,
   }
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }
