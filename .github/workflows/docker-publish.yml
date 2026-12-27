@@ -73,11 +73,12 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           IMAGE_TAG: ${{ github.sha }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: IMAGE_TAG
+          envs: IMAGE_TAG,GHCR_TOKEN
           command_timeout: 5m
           script: |
             set -eu
@@ -88,6 +89,9 @@ jobs:
 
             echo "Validating Docker Compose configuration..."
             docker compose config --quiet
+
+            echo "Logging in to GHCR..."
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u mrsajids --password-stdin
 
             echo "Pulling exact commit images..."
             docker compose pull web api
