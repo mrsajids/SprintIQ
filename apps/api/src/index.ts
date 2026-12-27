@@ -12,6 +12,7 @@ import meRoutes from "./routes/me.routes.js";
 import invitationRoutes from "./routes/invitation.routes.js";
 import roleRoutes from "./routes/role.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import milestoneRoutes from "./routes/milestone.routes.js";
 import { commentRoutes, labelRoutes } from "./routes/comment.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import { connectRedis } from "./lib/redis.js";
@@ -45,6 +46,7 @@ app.use("/api/me", meRoutes);
 app.use("/api/invitations", invitationRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/milestones", milestoneRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/labels", labelRoutes);
 

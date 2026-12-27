@@ -10,6 +10,7 @@ import {
 } from "../controllers/sprint.controller.js";
 import { addProjectMember, deleteProjectMember, patchProjectMember, projectMembers } from "../controllers/role.controller.js";
 import { breakdown, burndown, velocity } from "../controllers/report.controller.js";
+import { addMilestone, milestones, timeline } from "../controllers/timeline.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
@@ -32,5 +33,8 @@ router.delete("/:id/members/:userId", authMiddleware, deleteProjectMember);
 router.get("/:id/reports/burndown", authMiddleware, burndown);
 router.get("/:id/reports/velocity", authMiddleware, velocity);
 router.get("/:id/reports/breakdown", authMiddleware, breakdown);
+router.get("/:id/timeline", authMiddleware, timeline);
+router.get("/:id/milestones", authMiddleware, milestones);
+router.post("/:id/milestones", authMiddleware, addMilestone);
 
 export default router;

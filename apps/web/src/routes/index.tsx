@@ -14,11 +14,12 @@ import { SprintsPage } from '@/screens/sprints/SprintsPage'
 import { TeamPage } from '@/screens/team/TeamPage'
 import { DashboardPage } from '@/screens/dashboard/DashboardPage'
 import { InvitePage } from '@/screens/invite/InvitePage'
+import { TimelinePage } from '@/screens/timeline/TimelinePage'
 import { ReportsPage } from '@/screens/reports/ReportsPage'
 import { ProjectMembersPage } from '@/screens/projects/ProjectMembersPage'
 
 const page = (id: string) => <PlaceholderPage key={id} id={id} />
-const projectPages = ['timeline']
+const projectPages: string[] = []
 
 export const router = createBrowserRouter([
   {
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
           { path: '/p/:key/backlog', element: <BacklogPage /> },
           { path: '/p/:key/sprints', element: <SprintsPage /> },
           { path: '/p/:key/reports', element: <ReportsPage /> },
+          { path: '/p/:key/timeline', element: <TimelinePage /> },
           { path: '/p/:key/members', element: <ProjectMembersPage /> },
           ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
           { path: '/team', element: <TeamPage /> },

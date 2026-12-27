@@ -8,7 +8,7 @@ Branch: `feat/phase-6-dashboard-reports`
 | B. Email | Invite emails over SMTP, logged to the console when SMTP isn't set | Skipped for now (copy-link invites keep working) |
 | C. Dashboard | Stat tiles, my work, active sprints, workload, recent activity | Done |
 | D. Reports | Burndown, velocity, breakdowns per project | Done (smoke test pending) |
-| E. Timeline | Milestones, dependencies, Gantt chart | Pending |
+| E. Timeline | Milestones, dependencies, Gantt chart | Done (smoke test pending) |
 
 The `Notification`, `Milestone`, `Dependency` and `Activity` tables already existed, so this phase has no schema change.
 
@@ -191,3 +191,110 @@ How the numbers are worked out:
 - [ ] The Table toggle works on both charts. The breakdown tabs switch.
 - [ ] A Kanban project shows only the breakdown.
 - [ ] A viewer (mei) can open reports.
+
+## E. Timeline
+
+### E1. API: milestones, dependencies, timeline
+
+No schema change. The `Milestone` and `Dependency` tables have been in place since Phase 1.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/projects/:id/milestones` | Any member | Sorted by date. |
+| POST | `/api/projects/:id/milestones` | `project.edit` | `{ name, date }`, both required. |
+| PATCH | `/api/milestones/:id` | `project.edit` | `{ name?, date?, completed? }`. `completed: true` sets `completedAt` and `false` clears it. |
+| DELETE | `/api/milestones/:id` | `project.edit` | |
+| GET | `/api/tasks/:id/dependencies` | Any member | `{ blockedBy: [...], blocks: [...] }`. Each entry has `dependencyId`, `id`, `key`, `title` and status name, category and colour. |
+| POST | `/api/tasks/:id/dependencies` | `issue.edit` on this issue | Exactly one of `{ blockedBy: issueId }` or `{ blocks: issueId }`. |
+| DELETE | `/api/tasks/:id/dependencies/:dependencyId` | `issue.edit` on this issue | The link must involve this issue; otherwise 404. |
+| GET | `/api/projects/:id/timeline` | Any member | Everything the Gantt chart needs. See below. |
+
+What the timeline endpoint returns:
+
+- `issues`: top-level issues only (subtasks left out), epics included, in rank order. Each has its key, type, status, assignee, `startDate`, `dueDate`, `epicId` and estimate.
+- `milestones`.
+- `dependencies` between those issues.
+- `sprints` that have both dates.
+
+Rules for dependencies:
+
+- **Same workspace only.** The other issue may be in another project of the workspace. An issue in another workspace gets a 404.
+- **What's refused:**
+  - a self-link: 400;
+  - a duplicate: 409;
+  - a loop: 409, with a message naming the chain (e.g. "ATL-3 already blocks ATL-1 … this link would make a loop").
+- **Concurrency:** the loop check runs under a per-workspace advisory lock, so two requests at the same moment can't create a loop between them.
+- **Activity:** every change is logged as `UPDATED` on both issues.
+  - Field `blockedBy` on the blocked issue, field `blocks` on the blocker.
+  - The other issue's key goes in `toValue` when a link is added and `fromValue` when it's removed.
+  - These entries don't notify anyone.
+
+Also new: creating or updating an issue with a due date before its start date returns a 400. When only one date is sent, the check uses the stored value of the other.
+
+### Tests
+
+- `test/db/timeline.dbtest.ts` (6 tests):
+  - milestones CRUD and permissions;
+  - dependencies both ways, with activity on both issues;
+  - refusals: self-link, duplicate, direct and indirect loops, viewer, other workspace;
+  - removal, then the reverse direction allowed;
+  - timeline payload;
+  - the date-order check.
+- DB suite 76/76. Unit tests 15/15. Live HTTP 17/17 on a throwaway seeded database.
+
+### E2. Screens: Gantt chart, dependency fields, milestones
+
+**Timeline** (`screens/timeline/TimelinePage.tsx`, `/p/:key/timeline`):
+
+- **Rows:** grouped by epic.
+  - Each epic row shows a thin summary bar. The bar uses the epic's own dates when it has them, or else the span of its issues, shown faded.
+  - Issues with no epic come under a "No epic" group.
+  - A lone start or due date becomes a one-day bar.
+- **Bars:**
+  - Coloured by workflow status. Each row also shows the status icon, and the key is printed next to the bar, so colour is never the only cue.
+  - Finished issues are faded.
+  - Hovering a bar shows a tooltip with dates, length, status, assignee and blockers.
+- **Lane above the rows:**
+  - Sprints as pills, with the active one highlighted.
+  - Milestones as diamonds, with a dashed line through the rows. Done milestones are grey with a check mark.
+- **Today line** and a header highlight for today. The view opens scrolled to today, and the **Today** button returns there.
+- **Zoom:** Week (36 px a day, weekends shaded), Month (14 px) and Quarter (5 px).
+- **Dependency arrows:** from the blocker's end to the blocked issue's start.
+  - A red dashed arrow means the blocked issue starts before its blocker ends.
+  - A legend explains both kinds.
+- **Drag** (needs `issue.edit`):
+  - Drag a bar to move it, or drag either end to resize it. It snaps to whole days.
+  - The new dates save with `PATCH /tasks/:id`, and a toast confirms them.
+  - A move keeps only the dates the issue already had. A resize sets both.
+  - A click without dragging opens the issue, the same as for viewers.
+- **Table view:** start, due, days, status and blocked-by for every scheduled issue.
+- **Unscheduled:** issues without dates (and empty epics) are listed below the chart as chips that open the issue.
+- **Milestones dialog** (the page's Milestones button, or a click on a diamond): list, add (name and date), change the date, mark done or reopen, delete. Changes need `project.edit`; everyone else gets a read-only list.
+
+**Issue detail** (`shell/issue/IssueBody.tsx`): a new Dependencies section with "Blocked by" and "Blocks" lists.
+
+- Each entry shows status, key and title, and opens the issue.
+- A remove button appears on hover.
+- **+ Blocked by** and **+ Blocks** open a picker over the project's issues (the first 100, searchable). An error, such as a refused loop, shows in a toast.
+- A warning shows "Blocked by N open issues".
+- The activity feed now describes link changes, for example "marked it blocked by ATL-9".
+- Not shown for subtasks.
+
+### Checks
+
+- tsc, eslint and build pass.
+- Browser run on a throwaway seeded database, with dates, links and milestones added by script:
+  - drag moved ATL-8 by 3 days and resize extended ATL-10 by 2, both saved;
+  - clicking a bar opens the issue;
+  - the viewer (mei) can't drag and has no link buttons;
+  - no request errors.
+- Screenshots: week light, hover tooltip, issue drawer with dependencies, month dark, milestones dialog.
+
+### Smoke test checklist (to do)
+
+- [ ] Set start and due dates on a few issues. They appear on `/p/ATL/timeline` under their epic.
+- [ ] Drag a bar, then resize it. Reload, and the dates have stayed.
+- [ ] On an issue, add "Blocked by" another issue. An arrow appears. Linking the reverse direction is refused with a toast.
+- [ ] Add a milestone, mark it done, change its date, delete it.
+- [ ] Switch Week, Month and Quarter, and the Table view. Check dark mode.
+- [ ] As mei (viewer): no dragging, no link buttons, milestones read-only.

@@ -6,7 +6,7 @@ import { Dialog as D } from 'radix-ui'
 import { toast } from 'sonner'
 import {
   AlignLeft, CalendarDays, ChevronRight, CircleDot, Clock, Hash, Layers, Link2, ListChecks, Maximize2, MessageSquare, MoreHorizontal, Pencil,
-  Plus, SearchX, Tag, Timer, Trash2, User, X,
+  Ban, Plus, SearchX, Tag, Timer, Trash2, User, X,
 } from 'lucide-react'
 import { ApiError } from '@/api'
 import { cn, timeAgo } from '@/lib/utils'
@@ -20,6 +20,7 @@ import {
   Avatar, Button, EmptyState, IssueTypeIcon, Menu, MenuContent, MenuItem, MenuTrigger, Picker, PriorityIcon, PropertyChip, Skeleton, Spinner,
   StatusIcon, Tooltip,
 } from '@/design/ui'
+import { useDependencies, useDependencyActions, type DependencyRef } from '@/features/timeline'
 import { formatDate } from '@/screens/common'
 import { useShell } from '../shell-context'
 
@@ -401,6 +402,85 @@ function ChildrenSection({ issue, config, go, canCreate }: { issue: IssueDetail;
   )
 }
 
+
+/* ------------------------------ Dependencies ------------------------------ */
+
+function DependencyList({ title, items, empty, go, onRemove, canEdit }: {
+  title: string; items: DependencyRef[]; empty: string; go: (key: string) => void; onRemove: (d: DependencyRef) => void; canEdit: boolean
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-fg-3">{title}</p>
+      <div className="overflow-hidden rounded-xl border border-line">
+        {items.length === 0 && <div className="px-3.5 py-3 text-[13px] text-fg-3">{empty}</div>}
+        {items.map((d) => {
+          const finished = d.statusCategory === 'DONE' || d.statusCategory === 'CANCELED'
+          return (
+            <div key={d.dependencyId} className="group flex h-10 items-center gap-3 border-b border-line px-3.5 text-[13px] last:border-0 hover:bg-subtle/60">
+              <button onClick={() => go(d.key)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <StatusIcon category={d.statusCategory} color={d.statusColor} />
+                <span className="w-16 shrink-0 font-mono text-[11px] text-fg-3">{d.key}</span>
+                <span className={cn('min-w-0 flex-1 truncate', finished && 'text-fg-3 line-through decoration-fg-3/50')}>{d.title}</span>
+              </button>
+              {canEdit && (
+                <Tooltip content="Remove link">
+                  <Button variant="ghost" size="icon-xs" aria-label={`Remove link to ${d.key}`} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onRemove(d)}><X /></Button>
+                </Tooltip>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** "Blocked by" and "Blocks": links to other issues of the workspace; loops are refused by the API. */
+function DependenciesSection({ issue, go, canEdit }: { issue: IssueDetail; go: (key: string) => void; canEdit: boolean }) {
+  const { workspace } = useShell()
+  const { data } = useDependencies(issue.id)
+  const actions = useDependencyActions(issue.id)
+  const candidates = useIssues(canEdit ? workspace?.id : undefined, { projectId: [issue.projectId], subtasks: 'false' })
+  if (issue.type.level === 'SUBTASK') return null
+
+  const blockedBy = data?.blockedBy ?? []
+  const blocks = data?.blocks ?? []
+  const linked = new Set([issue.id, ...blockedBy.map((d) => d.id), ...blocks.map((d) => d.id)])
+  const items = (candidates.data?.pages.flatMap((p) => p.items) ?? [])
+    .filter((i) => !linked.has(i.id))
+    .map((i) => ({ value: i.id, label: i.title, hint: i.key, keywords: i.key, icon: <StatusIcon category={i.statusCategory} color={i.statusColor} /> }))
+  const add = (input: { blockedBy: string } | { blocks: string }) =>
+    actions.add.mutate(input, { onError: (e) => toast.error(errorText(e)) })
+  const remove = (d: DependencyRef) =>
+    actions.remove.mutate(d.dependencyId, { onSuccess: () => toast.success(`Link to ${d.key} removed`), onError: (e) => toast.error(errorText(e)) })
+  const open = blockedBy.filter((d) => d.statusCategory !== 'DONE' && d.statusCategory !== 'CANCELED').length
+
+  return (
+    <section className="mt-8">
+      <SectionTitle
+        icon={<Ban />}
+        aside={canEdit && (
+          <>
+            <Picker value={null} onChange={(v) => add({ blockedBy: v })} items={items} placeholder="Blocked by…" emptyText="No issues to link" align="end" width={320}>
+              <Button variant="ghost" size="xs"><Plus />Blocked by</Button>
+            </Picker>
+            <Picker value={null} onChange={(v) => add({ blocks: v })} items={items} placeholder="Blocks…" emptyText="No issues to link" align="end" width={320}>
+              <Button variant="ghost" size="xs"><Plus />Blocks</Button>
+            </Picker>
+          </>
+        )}
+      >
+        Dependencies
+        {open > 0 && <span className="ml-2 text-xs font-normal text-warning">Blocked by {open} open issue{open === 1 ? '' : 's'}</span>}
+      </SectionTitle>
+      <div className="grid gap-4">
+        <DependencyList title="Blocked by" items={blockedBy} empty="Nothing blocks this issue." go={go} onRemove={remove} canEdit={canEdit} />
+        <DependencyList title="Blocks" items={blocks} empty="This issue blocks nothing." go={go} onRemove={remove} canEdit={canEdit} />
+      </div>
+    </section>
+  )
+}
+
 /* ------------------------------ Activity ------------------------------ */
 
 const FIELD_NAMES: Record<string, string> = {
@@ -419,6 +499,8 @@ function describe(a: ActivityRow, config: WorkspaceConfig, sprints: SprintRow[])
     case 'ASSIGNED': return a.toValue ? <>assigned it to {b(member(a.toValue))}</> : 'removed the assignee'
     case 'MOVED_TO_SPRINT': return a.toValue ? <>moved it to {b(sprints.find((s) => s.id === a.toValue)?.name ?? 'a sprint')}</> : 'moved it to the backlog'
   }
+  if (a.field === 'blockedBy') return a.toValue ? <>marked it blocked by {b(a.toValue)}</> : <>removed the block by {b(a.fromValue)}</>
+  if (a.field === 'blocks') return a.toValue ? <>marked it as blocking {b(a.toValue)}</> : <>removed the block on {b(a.fromValue)}</>
   const field = FIELD_NAMES[a.field ?? ''] ?? a.field ?? 'a field'
   if (!a.toValue) return a.field === 'description' ? 'updated the description' : <>cleared the {field}</>
   switch (a.field) {
@@ -722,6 +804,7 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
 
             <DescriptionEditor key={`d-${issue.id}`} issue={issue} save={save} readOnly={!access.edit} />
             <ChildrenSection key={`c-${issue.id}`} issue={issue} config={config} go={go} canCreate={access.create} />
+            <DependenciesSection issue={issue} go={go} canEdit={access.edit} />
             <ActivitySection issue={issue} config={config} sprints={sprints} access={access} />
           </div>
 

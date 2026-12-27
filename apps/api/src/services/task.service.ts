@@ -175,6 +175,7 @@ export async function createTask(userId: string, projectId: string, input: Creat
                 : ((await tx.priority.findFirst({ where: { workspaceId: project.workspaceId, isDefault: true }, select: { id: true } }))?.id ?? null);
         const last = await tx.task.findFirst({ where: { projectId: project.id }, orderBy: { rank: "desc" }, select: { rank: true } });
 
+        checkDates(input.startDate ?? null, input.dueDate ?? null);
         const task = await tx.task.create({
             data: {
                 number: project.issueCounter,
@@ -324,6 +325,11 @@ async function resolveStatus(tx: Tx, workflowId: string, input: UpdateTaskData, 
 const SIMPLE_FIELDS = ["title", "description", "typeId", "priorityId", "assigneeId", "sprintId", "parentId", "epicId", "estimate", "startDate", "dueDate"] as const;
 const ACTION_FOR: Partial<Record<string, ActivityEntry["action"]>> = { assigneeId: "ASSIGNED", sprintId: "MOVED_TO_SPRINT" };
 
+const DUE_BEFORE_START = "Due date cannot be earlier than start date";
+function checkDates(start: Date | null, due: Date | null) {
+    if (start && due && due < start) throw badRequest(DUE_BEFORE_START);
+}
+
 const asText = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
 
 export async function updateTask(userId: string, taskId: string, input: UpdateTaskData) {
@@ -340,6 +346,9 @@ export async function updateTask(userId: string, taskId: string, input: UpdateTa
         });
         const ctx = { workspaceId: project.workspaceId, projectId: before.projectId, workflowId: project.workflowId, taskId };
         const refs = await checkRefs(tx, ctx, input);
+        if (input.startDate !== undefined || input.dueDate !== undefined) {
+            checkDates(input.startDate !== undefined ? input.startDate : before.startDate, input.dueDate !== undefined ? input.dueDate : before.dueDate);
+        }
 
         const after: Hierarchy = {
             level: refs.level ?? before.type.level,
