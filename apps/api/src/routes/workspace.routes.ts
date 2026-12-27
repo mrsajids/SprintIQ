@@ -11,6 +11,7 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
 import { create as createRole, roles } from "../controllers/role.controller.js";
+import { count as unreadNotifications, list as notifications, readAll as readAllNotifications } from "../controllers/notification.controller.js";
 import { deleteMember, invitations, invite as inviteByEmail, members, patchMember } from "../controllers/member.controller.js";
 
 const router = Router();
@@ -21,6 +22,9 @@ router.get("/:id/permissions", authMiddleware, workspaceMemberMiddleware, permis
 router.get("/:id/members", authMiddleware, workspaceMemberMiddleware, members);
 router.patch("/:id/members/:userId", authMiddleware, workspaceMemberMiddleware, patchMember);
 router.delete("/:id/members/:userId", authMiddleware, workspaceMemberMiddleware, deleteMember);
+router.get("/:id/notifications", authMiddleware, workspaceMemberMiddleware, notifications);
+router.get("/:id/notifications/unread-count", authMiddleware, workspaceMemberMiddleware, unreadNotifications);
+router.post("/:id/notifications/read-all", authMiddleware, workspaceMemberMiddleware, readAllNotifications);
 router.get("/:id/roles", authMiddleware, workspaceMemberMiddleware, roles);
 router.post("/:id/roles", authMiddleware, workspaceMemberMiddleware, createRole);
 router.get("/:id/invitations", authMiddleware, workspaceMemberMiddleware, invitations);

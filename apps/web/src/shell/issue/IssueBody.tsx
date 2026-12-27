@@ -1,5 +1,6 @@
 // The issue detail content, shared by every layout (drawer, modal, full page, split view).
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { CommentText, MentionTextarea, toEditable, toStored, type MentionPerson, type MentionTextareaHandle } from './mentions'
 import { useNavigate } from 'react-router-dom'
 import { Dialog as D } from 'radix-ui'
 import { toast } from 'sonner'
@@ -432,11 +433,15 @@ function describe(a: ActivityRow, config: WorkspaceConfig, sprints: SprintRow[])
   }
 }
 
-function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { comment: Comment; canEdit: boolean; canDelete: boolean; workspaceId: string; taskId: string }) {
+function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId, people }: {
+  comment: Comment; canEdit: boolean; canDelete: boolean; workspaceId: string; taskId: string; people: MentionPerson[]
+}) {
   const { edit, remove } = useCommentActions(workspaceId, taskId)
   const [draft, setDraft] = useState<string | null>(null)
+  const editor = useRef<MentionTextareaHandle>(null)
+  const editable = toEditable(comment.body)
   const commit = () => {
-    const body = draft?.trim()
+    const body = draft?.trim() && toStored(draft.trim(), editor.current?.picked ?? editable.picked)
     if (body && body !== comment.body) edit.mutate({ id: comment.id, body }, { onError: (e) => toast.error(errorText(e)) })
     setDraft(null)
   }
@@ -449,7 +454,7 @@ function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { com
           <span className="text-fg-3">· {timeAgo(comment.createdAt)}{comment.editedAt && ' · edited'}</span>
           {(canEdit || canDelete) && draft === null && (
             <span className="ml-auto flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-              {canEdit && <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(comment.body)}><Pencil /></Button>}
+              {canEdit && <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(editable.text)}><Pencil /></Button>}
               {canDelete && <Button variant="ghost" size="icon-xs" aria-label="Delete comment"
                 onClick={() => window.confirm('Delete this comment?') && remove.mutate(comment.id, { onError: (e) => toast.error(errorText(e)) })}>
                 <Trash2 />
@@ -458,10 +463,10 @@ function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { com
           )}
         </div>
         {draft === null ? (
-          <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-2">{comment.body}</p>
+          <CommentText body={comment.body} className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-2" />
         ) : (
           <div className="mt-1">
-            <textarea autoFocus rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit comment"
+            <MentionTextarea ref={editor} people={people} initialPicked={editable.picked} autoFocus rows={3} value={draft} onValueChange={setDraft} aria-label="Edit comment"
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') commit()
                 if (e.key === 'Escape') { e.stopPropagation(); setDraft(null) }
@@ -493,10 +498,12 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
     ...(activity.data ?? []).filter((a) => a.action !== 'COMMENTED').map((a) => ({ at: a.createdAt, row: a })),
   ].sort((x, y) => x.at.localeCompare(y.at))
 
+  const composer = useRef<MentionTextareaHandle>(null)
+  const people: MentionPerson[] = config.members.map((m) => ({ id: m.id, name: m.name, avatarColor: m.avatarColor, email: m.email }))
   const post = () => {
     const text = body.trim()
     if (!text) return
-    add.mutate(text, { onSuccess: () => setBody(''), onError: (e) => toast.error(errorText(e)) })
+    add.mutate(toStored(text, composer.current?.picked ?? new Map()), { onSuccess: () => setBody(''), onError: (e) => toast.error(errorText(e)) })
   }
   const count = comments.data?.length ?? issue.commentCount
 
@@ -511,7 +518,7 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
             e.comment ? (
               <CommentItem key={e.comment.id} comment={e.comment} workspaceId={workspace!.id} taskId={issue.id}
                 canEdit={e.comment.author.id === user?.id && access.comment}
-                canDelete={(e.comment.author.id === user?.id && access.comment) || access.moderate} />
+                canDelete={(e.comment.author.id === user?.id && access.comment) || access.moderate} people={people} />
             ) : (
               <li key={e.row!.id} className="relative flex items-center gap-3 text-[13px] text-fg-2">
                 <span className="flex size-[27px] shrink-0 items-center justify-center">
@@ -530,13 +537,16 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
           <li className="relative flex gap-3">
             {user && <Avatar member={user} size="lg" className="size-[27px] ring-4 ring-surface" />}
             <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface shadow-app-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
-              <textarea
+              <MentionTextarea
+                ref={composer}
+                people={people}
+                placement="above"
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
+                onValueChange={setBody}
                 onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') post() }}
                 rows={2}
                 maxLength={10_000}
-                placeholder="Leave a comment…"
+                placeholder="Leave a comment… Type @ to mention someone"
                 aria-label="New comment"
                 className="block w-full resize-none bg-transparent px-3.5 pt-2.5 text-[13.5px] text-fg outline-none placeholder:text-fg-3"
               />

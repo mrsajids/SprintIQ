@@ -217,6 +217,9 @@ export async function completeSprint(userId: string, sprintId: string, input: Co
             targetId = input.moveTo;
         }
 
+        // Everyone with work in the sprint hears that it ended, including people whose issues move on.
+        const audience = (await tx.task.findMany({ where: { sprintId, assigneeId: { not: null } }, select: { assigneeId: true }, distinct: ["assigneeId"] }))
+            .map((t) => t.assigneeId!);
         const unfinished = await tx.task.findMany({
             where: { ...topLevel(sprintId), status: { category: { notIn: [...FINISHED] } } },
             select: { id: true },
@@ -228,7 +231,7 @@ export async function completeSprint(userId: string, sprintId: string, input: Co
         await tx.sprint.update({ where: { id: sprintId }, data: { status: "COMPLETED", completedAt: new Date() } });
 
         const ctx = { workspaceId: sprint.project.workspaceId, projectId: sprint.projectId, actorId: userId };
-        await logActivity(tx, { ...ctx, taskId: null }, [{ action: "SPRINT_COMPLETED", field: "sprintId", fromValue: sprintId, toValue: targetId }]);
+        await logActivity(tx, { ...ctx, taskId: null }, [{ action: "SPRINT_COMPLETED", field: "sprintId", fromValue: sprintId, toValue: targetId, audience }]);
         for (const id of ids) {
             await logActivity(tx, { ...ctx, taskId: id }, [{ action: "MOVED_TO_SPRINT", field: "sprintId", fromValue: sprintId, toValue: targetId }]);
         }
