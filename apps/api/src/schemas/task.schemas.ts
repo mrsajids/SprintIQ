@@ -12,7 +12,10 @@ export const createTaskSchema = z.object({
 export const updateTaskSchema = z.object({
     title: requiredString("Title must not be empty").optional(),
     description: optionalText,
+    // Legacy status name (TODO, IN_PROGRESS, IN_REVIEW, DONE), used by the current web app.
     status: z.enum(TaskStatus, { error: "Invalid task status" }).optional(),
+    // A configurable status of the project's workflow; wins over `status` if both are sent.
+    statusId: z.string({ error: "Invalid status ID format" }).trim().min(1, "Invalid status ID format").optional(),
     // A blank string unassigns the task, the same as null.
     sprintId: z
         .string({ error: INVALID_SPRINT_ID })
