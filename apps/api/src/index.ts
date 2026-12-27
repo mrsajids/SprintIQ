@@ -8,6 +8,7 @@ import workspaceRoutes from "./routes/workspace.routes.js";
 import projectRoutes from "./routes/project.routes.js";
 import taskRoutes from "./routes/task.routes.js";
 import sprintRoutes from "./routes/sprint.routes.js";
+import meRoutes from "./routes/me.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import { connectRedis } from "./lib/redis.js";
 import { connectPrisma } from "./lib/prisma.js";
@@ -36,6 +37,7 @@ app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/sprints", sprintRoutes);
+app.use("/api/me", meRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

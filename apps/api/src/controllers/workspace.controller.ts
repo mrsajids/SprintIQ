@@ -6,6 +6,7 @@ import {
     getUserWorkspaces,
     inviteUserToWorkspace,
 } from "../services/workspace.service.js";
+import { getWorkspaceConfig } from "../services/lookup.service.js";
 
 export async function create(req: Request, res: Response) {
     const userId = requireUserId(req);
@@ -27,4 +28,10 @@ export async function invite(req: Request, res: Response) {
     const member = await inviteUserToWorkspace(userId, routeParam(req), email);
 
     res.status(200).json({ message: "User invited successfully", member });
+}
+
+// workspaceMemberMiddleware has already checked the workspace and membership.
+export async function config(req: Request, res: Response) {
+    requireUserId(req);
+    res.status(200).json(await getWorkspaceConfig(routeParam(req)));
 }

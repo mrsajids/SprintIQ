@@ -84,3 +84,52 @@ export async function getSystemRoleId(workspaceId: string, systemKey: SystemRole
     if (!role) throw notFound(`Workspace has no ${systemKey} role`);
     return role.id;
 }
+
+/**
+ * Everything the UI needs to render a workspace, in one call:
+ * workflows with statuses, issue types, priorities, labels, roles and members.
+ */
+export async function getWorkspaceConfig(workspaceId: string) {
+    const [workspace, workflows, issueTypes, priorities, labels, roles, members] = await Promise.all([
+        prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { id: true, name: true, slug: true, settings: true },
+        }),
+        prisma.workflow.findMany({
+            where: { workspaceId },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+            select: { id: true, name: true, isDefault: true, statuses: { orderBy: { position: "asc" } } },
+        }),
+        prisma.issueType.findMany({ where: { workspaceId }, orderBy: { position: "asc" } }),
+        prisma.priority.findMany({ where: { workspaceId }, orderBy: { position: "asc" } }),
+        prisma.label.findMany({ where: { workspaceId }, orderBy: { name: "asc" } }),
+        prisma.role.findMany({
+            where: { workspaceId },
+            orderBy: { position: "asc" },
+            include: { permissions: { select: { permissionKey: true } } },
+        }),
+        prisma.workspaceMember.findMany({
+            where: { workspaceId },
+            orderBy: { createdAt: "asc" },
+            select: {
+                roleId: true,
+                capacity: true,
+                user: { select: { id: true, name: true, email: true, title: true, avatarColor: true } },
+            },
+        }),
+    ]);
+    if (!workspace) throw notFound("Workspace not found");
+
+    return {
+        workspace,
+        workflows,
+        issueTypes,
+        priorities,
+        labels,
+        roles: roles.map(({ permissions, ...role }) => ({
+            ...role,
+            permissions: permissions.map((p) => p.permissionKey),
+        })),
+        members: members.map(({ user, ...m }) => ({ ...user, ...m })),
+    };
+}
