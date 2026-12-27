@@ -9,6 +9,8 @@
   /* Surfaces: canvas < surface < raised. "subtle"/"muted" are hover/pressed fills. */
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-chart-1: var(--chart-1);
+  --color-chart-muted: var(--chart-muted);
   --color-raised: var(--raised);
   --color-subtle: var(--subtle);
   --color-muted: var(--muted);
@@ -98,6 +100,9 @@
   --line-strong: #d4d4da;
 
   --fg: #111114;
+  /* Charts: series 1 (validated default slot), muted comparison series. */
+  --chart-1: #257de0;
+  --chart-muted: #a8a8b3;
   --fg-2: #55555f;
   --fg-3: #8a8a95;
 
@@ -151,6 +156,8 @@
   --line-strong: #32323a;
 
   --fg: #ededf0;
+  --chart-1: #338ced;
+  --chart-muted: #5a5a66;
   --fg-2: #a3a3ad;
   --fg-3: #6e6e79;
 

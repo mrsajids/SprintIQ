@@ -7,7 +7,7 @@ Branch: `feat/phase-6-dashboard-reports`
 | A. Notifications | Created from activity, list/unread/read API, top-bar bell, @-mentions in comments | Done (smoke test pending) |
 | B. Email | Invite emails over SMTP, logged to the console when SMTP isn't set | Skipped for now (copy-link invites keep working) |
 | C. Dashboard | Stat tiles, my work, active sprints, workload, recent activity | Done |
-| D. Reports | Burndown, velocity, breakdowns per project | Pending |
+| D. Reports | Burndown, velocity, breakdowns per project | Done (smoke test pending) |
 | E. Timeline | Milestones, dependencies, Gantt chart | Pending |
 
 The `Notification`, `Milestone`, `Dependency` and `Activity` tables already existed, so this phase has no schema change.
@@ -129,3 +129,65 @@ It follows the chart guidelines: the numbers are stat tiles and the ratios are m
   - feed order, filtering and resolved names.
 - DB suite: 65/65.
 - Screenshots of the real app against a seeded throwaway database (Playwright in the scratchpad, not in the repo), in light mode as alex and diego and in dark mode as diego. No console errors. They led to one fix: space under the card headers.
+
+## D. Reports
+
+No schema change. Everything is computed from sprints, issues and activity.
+
+### API (`services/report.service.ts`)
+
+Any workspace member can read reports, viewers included. People outside the workspace get a 403.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/projects/:id/reports/burndown?sprintId=` | One sprint: the active one by default, or any active or completed sprint by id. `{ sprint, committedPoints, points: [{ date, ideal, remaining }] }`. Returns `null` when the project has no active sprint, 400 for a planned sprint, and 404 for a sprint in another project. |
+| GET | `/api/projects/:id/reports/velocity` | The last 6 completed sprints, oldest first: `{ sprints: [{ name, committed, completed }], average }`. |
+| GET | `/api/projects/:id/reports/breakdown` | Open top-level issues (not epics), with count and points by `status`, `type`, `priority` and `assignee`. Also returns `total` and `points`. |
+
+How the numbers are worked out:
+
+- **Burndown:** one point per calendar day of the sprint.
+  - Each day's figure is the total points of the top-level, non-epic issues that were in the sprint and not finished (Done or Canceled) at the end of that day.
+  - Sprint membership is rebuilt from `sprintId` activity (moves and edits), and status from `STATUS_CHANGED` activity.
+  - An issue counts only from the day it was created.
+  - Day 0 is measured at the sprint's start. Days after today, or after the sprint completed, are `null`.
+  - The ideal line runs straight from the committed points (the snapshot taken at start) down to 0.
+  - Known limit: estimates are today's values. Estimate changes are not replayed.
+- **Velocity:**
+  - `committed` is `Sprint.committedPoints`.
+  - `completed` is the points of the finished issues still in the sprint. Unfinished issues leave a sprint when it completes, so what stays is what was finished.
+
+### Screen (`screens/reports/ReportsPage.tsx`, `/p/:key/reports`)
+
+- **Burndown:**
+  - A line chart of remaining points, with a dashed "Ideal" reference line and an end label.
+  - A crosshair tooltip shows each day.
+  - A sprint picker lists active and completed sprints.
+  - A Chart/Table toggle switches to a table view.
+- **Velocity:**
+  - Grouped columns: committed in muted grey, completed in blue.
+  - A dashed "Avg" reference line, a tooltip on each sprint showing the % of commitment, and a table view.
+- **Open issues:** ranked bars in one colour, with tabs for Status, Type, Priority and Assignee, and the count, % and points shown on each row.
+- **Kanban projects:** only the open-issues breakdown is shown.
+- **Chart colours:**
+  - New tokens `--chart-1` (the validated default series blue: light #257de0, dark #338ced) and `--chart-muted` (a neutral grey for the comparison series).
+  - The grey is below 3:1 contrast. The legend and table view make up for it.
+
+### Tests
+
+- `test/db/reports.dbtest.ts` (5 tests):
+  - outsiders refused;
+  - no active sprint gives null;
+  - burndown rebuilt from a status change and a mid-sprint addition (`[8, 3, 5, 5, null…]`);
+  - velocity and a completed sprint's burndown;
+  - the four breakdowns.
+- DB suite 70/70. Live HTTP 8/8 on a throwaway seeded database with added sprint history.
+- Screenshots: light, light with tooltip, and dark. No errors from the reports page.
+
+### Smoke test checklist (to do)
+
+- [ ] `/p/ATL/reports` shows a burndown for the active sprint. Marking an issue done lowers today's point after a refresh.
+- [ ] Complete a sprint, then check that it appears in velocity and in the burndown sprint picker.
+- [ ] The Table toggle works on both charts. The breakdown tabs switch.
+- [ ] A Kanban project shows only the breakdown.
+- [ ] A viewer (mei) can open reports.

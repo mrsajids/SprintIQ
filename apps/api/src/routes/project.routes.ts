@@ -9,6 +9,7 @@ import {
     listByProject as listSprintsController,
 } from "../controllers/sprint.controller.js";
 import { addProjectMember, deleteProjectMember, patchProjectMember, projectMembers } from "../controllers/role.controller.js";
+import { breakdown, burndown, velocity } from "../controllers/report.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
@@ -28,5 +29,8 @@ router.get("/:id/members", authMiddleware, projectMembers);
 router.post("/:id/members", authMiddleware, addProjectMember);
 router.patch("/:id/members/:userId", authMiddleware, patchProjectMember);
 router.delete("/:id/members/:userId", authMiddleware, deleteProjectMember);
+router.get("/:id/reports/burndown", authMiddleware, burndown);
+router.get("/:id/reports/velocity", authMiddleware, velocity);
+router.get("/:id/reports/breakdown", authMiddleware, breakdown);
 
 export default router;
