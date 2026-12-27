@@ -4,7 +4,7 @@
 |---|---|---|
 | A. Settings API | Statuses, allowed moves, issue types, priorities, labels, workspace settings | Done |
 | B. Settings screen | `/settings` tabs: General, Workflow, Issue types, Priorities, Labels | Done (smoke test pending) |
-| C. Cleanup | Old web scaffolding, the `/api/protected` check, the old board endpoint | Pending |
+| C. Cleanup | Old web scaffolding, the `/api/protected` check, the old board endpoint | Done |
 | D. Quality | Test coverage for the core flows, coverage report, phase progress page | Pending |
 
 No schema change in this phase. All the tables have been in place since Phase 1.
@@ -106,3 +106,31 @@ Other details:
 - [ ] Turn the default priority off: new issues have no priority.
 - [ ] Change the week start: the timeline's week grid follows it.
 - [ ] As diego (member) or mei (viewer): everything is read-only.
+
+## C. Cleanup
+
+The candidates came from an import trace starting at `main.tsx`. Nothing reached any of them, and the user approved the list before anything was deleted.
+
+**Web: deleted**
+- **Old starter placeholders:** `store/index.ts`, `store/rootReducer.ts`, `constants/index.ts`, `types/index.ts`, `utils/index.ts`, `hooks/index.ts` (`hooks/useDebounce.ts` stays), `lib/index.ts`.
+- **Unused components and auth leftovers:** `components/ui/separator.tsx`, `features/auth/store/index.ts`, `features/auth/hooks/useAuth.ts`, `features/auth/utils/index.ts` (`features/auth/utils/token.ts` stays), `features/user-profile/index.ts`.
+- **Old switcher:** `features/workspaces/components/WorkspaceSwitcher.tsx` and its export. The shell has its own switcher.
+
+**Web: login check**
+- **Before:** on page load, the stored login was checked with `GET /api/protected`, which doesn't exist (a 404 on every load).
+- **Now:** `verifySession()` calls `GET /api/me/preferences`. An expired token is still refreshed by `apiFetch`, and an invalid one still signs out.
+- **Removed:** `getProtected`, `testProtected` (never called) and the `ProtectedResponse` type, from the auth context, auth types and `shared-types`.
+
+**API**
+- Removed `GET /api/projects/:id/board`, along with its `getBoard` controller, `getProjectBoard` in `task.service.ts` and the `ProjectBoard` type in `shared-types`. Nothing called it; the board screen uses the issues endpoint.
+- Also removed the `TaskStatus` import that became unused.
+
+### Checks
+
+- **Builds:** shared-types build, API tsc, web tsc, eslint and the web build all pass.
+- **Tests:** unit 15/15, DB 83/83.
+- **Browser run on a throwaway seeded database:**
+  - visited every screen and reloaded: no `/protected` calls and no failed requests;
+  - the board renders normally;
+  - a broken stored token ends on `/login`;
+  - the old board endpoint now returns 404.

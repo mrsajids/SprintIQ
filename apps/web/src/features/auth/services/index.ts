@@ -6,7 +6,6 @@ import type {
   LoginPayload,
   LoginResponse,
   RefreshResponse,
-  ProtectedResponse,
 } from '../types'
 
 /**
@@ -39,13 +38,11 @@ export async function loginUser(payload: LoginPayload): Promise<LoginResponse> {
 }
 
 /**
- * 04 - Access Protected Route using Bearer Access Token
- * GET /api/protected
+ * 04 - Check the stored session against the API with any signed-in request.
+ * GET /api/me/preferences (apiFetch refreshes an expired token or signs out)
  */
-export async function getProtected(): Promise<ProtectedResponse> {
-  return apiFetch<ProtectedResponse>('/protected', {
-    method: 'GET',
-  })
+export async function verifySession(): Promise<void> {
+  await apiFetch<unknown>('/me/preferences', { method: 'GET' })
 }
 
 /**

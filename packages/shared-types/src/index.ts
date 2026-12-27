@@ -108,13 +108,6 @@ export interface Task {
     updatedAt?: string | Date;
 }
 
-export interface ProjectBoard {
-    TODO: Task[];
-    IN_PROGRESS: Task[];
-    IN_REVIEW: Task[];
-    DONE: Task[];
-}
-
 // ==========================================
 // 3. Shared API Requests & Responses
 // ==========================================
@@ -171,11 +164,6 @@ export interface LogoutRequest {
 
 export interface LogoutResponse {
     message: string;
-}
-
-export interface ProtectedResponse {
-    message: string;
-    userId: string;
 }
 
 export interface AuthTokens {

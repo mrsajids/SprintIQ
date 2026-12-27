@@ -1,7 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { rankAfter } from "../lib/rank.js";
-import { TaskStatus, type ProjectBoard } from "@sprintiq/shared-types";
 import type { IssueTypeLevel, Prisma } from "../generated/prisma/client.js";
 import type { CreateTaskData, ListIssuesQuery, UpdateTaskData } from "../schemas/task.schemas.js";
 import { PERM, assertWorkspaceMember, getProjectForMember, requirePermission, type PermissionKey } from "./access.service.js";
@@ -288,30 +287,6 @@ export async function listIssues(userId: string, workspaceId: string, query: Lis
     const hasMore = rows.length > query.limit;
     const items = (hasMore ? rows.slice(0, query.limit) : rows).map(toIssueDto);
     return { items, total, nextCursor: hasMore ? items[items.length - 1].id : null };
-}
-
-export async function getProjectBoard(userId: string, projectId: string) {
-    const project = await getProjectForMember(userId, projectId);
-
-    const tasks = await prisma.task.findMany({
-        where: { projectId: project.id },
-        orderBy: { rank: "asc" },
-        include: issueInclude,
-    });
-
-    const board: ProjectBoard = {
-        [TaskStatus.TODO]: [],
-        [TaskStatus.IN_PROGRESS]: [],
-        [TaskStatus.IN_REVIEW]: [],
-        [TaskStatus.DONE]: [],
-    };
-
-    for (const task of tasks) {
-        const dto = toIssueDto(task);
-        board[dto.status].push(dto);
-    }
-
-    return board;
 }
 
 /* ---------------------------------- Update --------------------------------- */

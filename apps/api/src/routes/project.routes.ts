@@ -1,9 +1,6 @@
 import { Router } from "express";
 import { create, favorite, getOne, unfavorite, update } from "../controllers/project.controller.js";
-import {
-    create as createTaskController,
-    getBoard as getBoardController,
-} from "../controllers/task.controller.js";
+import { create as createTaskController } from "../controllers/task.controller.js";
 import {
     create as createSprintController,
     listByProject as listSprintsController,
@@ -23,7 +20,6 @@ router.patch("/:id", authMiddleware, update);
 router.put("/:id/favorite", authMiddleware, favorite);
 router.delete("/:id/favorite", authMiddleware, unfavorite);
 router.post("/:id/tasks", authMiddleware, createTaskController);
-router.get("/:id/board", authMiddleware, getBoardController);
 router.get("/:id/sprints", authMiddleware, listSprintsController);
 router.post("/:id/sprints", authMiddleware, createSprintController);
 router.get("/:id/members", authMiddleware, projectMembers);

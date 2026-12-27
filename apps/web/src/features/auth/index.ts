@@ -8,7 +8,6 @@ export type {
   LoginResponse,
   RegisterResponse,
   RefreshResponse,
-  ProtectedResponse,
   AuthTokens,
   AuthContextType,
 } from './types'
@@ -19,7 +18,7 @@ export { AuthProvider, useAuth } from './context/AuthContext'
 export {
   registerUser,
   loginUser,
-  getProtected,
+  verifySession,
   refreshAccessToken,
   logoutUser,
 } from './services'

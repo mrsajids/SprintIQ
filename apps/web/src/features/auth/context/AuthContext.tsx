@@ -7,13 +7,12 @@ import type {
   RegisterPayload,
   LoginResponse,
   RegisterResponse,
-  ProtectedResponse,
 } from '../types'
 import {
   loginUser,
   registerUser,
   logoutUser,
-  getProtected,
+  verifySession,
 } from '../services'
 import {
   getStoredAccessToken,
@@ -46,9 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccessToken(storedAccess)
         setRefreshToken(storedRefresh)
 
-        // Try verifying access token with /api/protected
+        // Check the stored token with a signed-in request.
         try {
-          await getProtected()
+          await verifySession()
         } catch {
           // apiFetch automatically handles 401 refresh or triggers 'auth:unauthorized'
         }
@@ -131,11 +130,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRefreshToken(null)
   }, [refreshToken])
 
-  // Test Protected route helper
-  const testProtected = useCallback(async (): Promise<ProtectedResponse> => {
-    return getProtected()
-  }, [])
-
   const value: AuthContextType = {
     user,
     accessToken,
@@ -146,7 +140,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
-    testProtected,
     clearError,
   }
 
