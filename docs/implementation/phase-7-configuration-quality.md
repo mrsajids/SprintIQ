@@ -5,7 +5,7 @@
 | A. Settings API | Statuses, allowed moves, issue types, priorities, labels, workspace settings | Done |
 | B. Settings screen | `/settings` tabs: General, Workflow, Issue types, Priorities, Labels | Done (smoke test pending) |
 | C. Cleanup | Old web scaffolding, the `/api/protected` check, the old board endpoint | Done |
-| D. Quality | Test coverage for the core flows, coverage report, phase progress page | Pending |
+| D. Quality | Test coverage for the core flows, coverage report, phase progress page | Done |
 
 No schema change in this phase. All the tables have been in place since Phase 1.
 
@@ -134,3 +134,29 @@ The candidates came from an import trace starting at `main.tsx`. Nothing reached
   - the board renders normally;
   - a broken stored token ends on `/login`;
   - the old board endpoint now returns 404.
+
+## D. Quality
+
+**App split.** `apps/api/src/app.ts` builds the Express app and exports it; `src/index.ts` only connects Redis and Prisma and calls `listen`. Tests can now start the real app on a random port.
+
+**New tests**
+
+| File | Tests | What it covers |
+|---|---|---|
+| `test/db/http.dbtest.ts` | 9 | The real app over HTTP: register, login, refresh, logout and guards; workspace config and settings; projects (create, edit, favourite, archive); the issue lifecycle (create, move, comment, activity, delete); sprint plan, start and complete with burndown; invite and accept; notifications, dashboard; roles, members and project role overrides; milestones, dependencies, timeline, reports. Skipped with a warning when Redis isn't running. |
+| `test/schemas.test.ts` | 5 | Edge cases for the settings and timeline schemas. |
+
+**Coverage report**
+
+`npm run test:coverage` (in `apps/api`) runs the unit and DB tests together with v8 coverage over `src/` (generated Prisma code and `index.ts` left out). It prints a summary and writes an HTML report to `apps/api/coverage/` (git-ignored).
+
+| | Before | After |
+|---|---|---|
+| Statements | 81.4% | 92.6% |
+| Branches | — | 82.3% |
+| Functions | — | 94.5% |
+| Lines | — | 95.6% |
+
+Test counts: `npm test` 20, `npm run test:db` 92, coverage run 112. All pass.
+
+**Phase progress page.** `docs/phase 1/task-app/implementation-phases.html` now lists what Phases 6 and 7 really contain. Finished steps of Phases 1–7 are ticked automatically on the first visit; your own ticks are kept. Still open: email notifications (skipped), the responsive and dark-mode pass, and Docker and CI.

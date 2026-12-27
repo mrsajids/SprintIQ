@@ -3,3 +3,6 @@ node_modules
 .env
 
 /src/generated/prisma
+
+# Test coverage report (npm run test:coverage)
+/coverage
