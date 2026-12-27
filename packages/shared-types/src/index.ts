@@ -61,6 +61,9 @@ export interface Project {
     id: string;
     /** Prefix for issue keys, unique per workspace. */
     key?: string;
+    /** Hex colour and icon name for the project badge. */
+    color?: string;
+    icon?: string;
     name: string;
     description?: string | null;
     workspaceId: string;
@@ -103,13 +106,6 @@ export interface Task {
     sprintId?: string | null;
     createdAt?: string | Date;
     updatedAt?: string | Date;
-}
-
-export interface ProjectBoard {
-    TODO: Task[];
-    IN_PROGRESS: Task[];
-    IN_REVIEW: Task[];
-    DONE: Task[];
 }
 
 // ==========================================
@@ -168,11 +164,6 @@ export interface LogoutRequest {
 
 export interface LogoutResponse {
     message: string;
-}
-
-export interface ProtectedResponse {
-    message: string;
-    userId: string;
 }
 
 export interface AuthTokens {

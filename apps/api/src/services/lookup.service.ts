@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { notFound } from "../lib/errors.js";
+import { badRequest, notFound } from "../lib/errors.js";
 import type { Prisma, StatusCategory } from "../generated/prisma/client.js";
 import type { TaskStatus } from "@sprintiq/shared-types";
 import type { SystemRoleKey } from "./bootstrap.defaults.js";
@@ -56,6 +56,16 @@ export async function getStatusForCategory(workflowId: string, category: StatusC
     return status;
 }
 
+/** Refuses a status change the workflow's allowed moves do not include. No rules from a status allow any move. */
+export async function assertTransition(db: Db, fromStatusId: string, to: { id: string; name?: string }) {
+    const allowed = await db.workflowTransition.findMany({ where: { fromStatusId }, select: { toStatusId: true } });
+    if (allowed.length && !allowed.some((t) => t.toStatusId === to.id)) {
+        const names = await db.workflowStatus.findMany({ where: { id: { in: [fromStatusId, to.id] } }, select: { id: true, name: true } });
+        const name = (id: string) => names.find((n) => n.id === id)?.name ?? "that status";
+        throw badRequest(`The workflow does not allow moving from ${name(fromStatusId)} to ${to.name ?? name(to.id)}`);
+    }
+}
+
 export async function getDefaultWorkflowId(workspaceId: string, db: Db = prisma) {
     const workflow = await db.workflow.findFirst({
         where: { workspaceId },
@@ -83,4 +93,53 @@ export async function getSystemRoleId(workspaceId: string, systemKey: SystemRole
     });
     if (!role) throw notFound(`Workspace has no ${systemKey} role`);
     return role.id;
+}
+
+/**
+ * Everything the UI needs to render a workspace, in one call:
+ * workflows with statuses, issue types, priorities, labels, roles and members.
+ */
+export async function getWorkspaceConfig(workspaceId: string) {
+    const [workspace, workflows, issueTypes, priorities, labels, roles, members] = await Promise.all([
+        prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { id: true, name: true, slug: true, settings: true },
+        }),
+        prisma.workflow.findMany({
+            where: { workspaceId },
+            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+            select: { id: true, name: true, isDefault: true, statuses: { orderBy: { position: "asc" } } },
+        }),
+        prisma.issueType.findMany({ where: { workspaceId }, orderBy: { position: "asc" } }),
+        prisma.priority.findMany({ where: { workspaceId }, orderBy: { position: "asc" } }),
+        prisma.label.findMany({ where: { workspaceId }, orderBy: { name: "asc" } }),
+        prisma.role.findMany({
+            where: { workspaceId },
+            orderBy: { position: "asc" },
+            include: { permissions: { select: { permissionKey: true } } },
+        }),
+        prisma.workspaceMember.findMany({
+            where: { workspaceId },
+            orderBy: { createdAt: "asc" },
+            select: {
+                roleId: true,
+                capacity: true,
+                user: { select: { id: true, name: true, email: true, title: true, avatarColor: true } },
+            },
+        }),
+    ]);
+    if (!workspace) throw notFound("Workspace not found");
+
+    return {
+        workspace,
+        workflows,
+        issueTypes,
+        priorities,
+        labels,
+        roles: roles.map(({ permissions, ...role }) => ({
+            ...role,
+            permissions: permissions.map((p) => p.permissionKey),
+        })),
+        members: members.map(({ user, ...m }) => ({ ...user, ...m })),
+    };
 }

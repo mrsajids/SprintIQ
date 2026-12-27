@@ -12,9 +12,11 @@ export const PERMISSIONS: { key: string; label: string; description: string; sco
     { key: "member.manage", label: "Manage members & roles", description: "Change roles, remove members, edit roles", scope: "WORKSPACE" },
     { key: "workflow.edit", label: "Edit workflows", description: "Add, rename and reorder statuses", scope: "WORKSPACE" },
     { key: "settings.billing", label: "Billing", description: "Change plan and payment details", scope: "WORKSPACE" },
+    { key: "project.edit", label: "Edit project", description: "Change project settings and the project team", scope: "PROJECT" },
     { key: "project.delete", label: "Delete project", description: "Archive or delete the project", scope: "PROJECT" },
     { key: "issue.create", label: "Create issues", description: "Create issues and subtasks", scope: "PROJECT" },
     { key: "issue.edit", label: "Edit issues", description: "Change fields, status and assignee", scope: "PROJECT" },
+    { key: "comment.create", label: "Comment", description: "Add comments to issues", scope: "PROJECT" },
     { key: "issue.delete", label: "Delete issues", description: "Permanently remove issues", scope: "PROJECT" },
     { key: "sprint.manage", label: "Manage sprints", description: "Create, start and complete sprints", scope: "PROJECT" },
 ];
@@ -26,7 +28,7 @@ export type SystemRoleKey = "owner" | "admin" | "member" | "viewer";
 export const ROLES: { systemKey: SystemRoleKey; name: string; description: string; color: string; permissions: string[] }[] = [
     { systemKey: "owner", name: "Owner", description: "Full access to everything, including billing. One per workspace.", color: "#6366f1", permissions: ALL_PERMISSIONS },
     { systemKey: "admin", name: "Admin", description: "Manages people, projects and workflows. No billing access.", color: "#0ea5e9", permissions: ALL_PERMISSIONS.filter((k) => k !== "settings.billing") },
-    { systemKey: "member", name: "Member", description: "Day-to-day work: create and edit issues, run sprints.", color: "#64748b", permissions: ["member.invite", "issue.create", "issue.edit", "sprint.manage"] },
+    { systemKey: "member", name: "Member", description: "Day-to-day work: create and edit issues, run sprints.", color: "#64748b", permissions: ["member.invite", "issue.create", "issue.edit", "comment.create", "sprint.manage"] },
     { systemKey: "viewer", name: "Viewer", description: "Read-only access. Good for stakeholders.", color: "#a1a1aa", permissions: [] },
 ];
 

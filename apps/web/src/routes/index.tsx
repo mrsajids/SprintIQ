@@ -1,10 +1,26 @@
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { PrivateRoute } from './PrivateRoute'
 import LandingPage from '@/pages/LandingPage'
-import HomePage from '@/pages/HomePage'
 import LoginPage from '@/pages/LoginPage'
 import SignupPage from '@/pages/SignupPage'
-import ProjectBoardPage from '@/pages/ProjectBoardPage'
+import { AppShell } from '@/shell/AppShell'
+import { PlaceholderPage } from '@/shell/PlaceholderPage'
+import { ProjectsPage } from '@/screens/projects/ProjectsPage'
+import { IssuesPage } from '@/screens/issues/IssuesPage'
+import { IssueFullPage } from '@/shell/issue/IssueDetail'
+import { BoardPage } from '@/screens/board/BoardPage'
+import { BacklogPage } from '@/screens/backlog/BacklogPage'
+import { SprintsPage } from '@/screens/sprints/SprintsPage'
+import { TeamPage } from '@/screens/team/TeamPage'
+import { DashboardPage } from '@/screens/dashboard/DashboardPage'
+import { InvitePage } from '@/screens/invite/InvitePage'
+import { SettingsPage } from '@/screens/settings/SettingsPage'
+import { TimelinePage } from '@/screens/timeline/TimelinePage'
+import { ReportsPage } from '@/screens/reports/ReportsPage'
+import { ProjectMembersPage } from '@/screens/projects/ProjectMembersPage'
+
+const page = (id: string) => <PlaceholderPage key={id} id={id} />
+const projectPages: string[] = []
 
 export const router = createBrowserRouter([
   {
@@ -19,21 +35,33 @@ export const router = createBrowserRouter([
     path: '/signup',
     element: <SignupPage />,
   },
+  // Public: shows the invitation signed out, accepts it signed in.
+  { path: '/invite/:token', element: <InvitePage /> },
   {
     // Protected workspace routes
     element: <PrivateRoute />,
     children: [
+      // Old links: the classic app was removed in Phase 4.
+      { path: '/app', element: <Navigate to="/dashboard" replace /> },
       {
-        path: '/app',
-        element: <HomePage />,
-      },
-      {
-        path: '/dashboard',
-        element: <HomePage />,
-      },
-      {
-        path: '/projects/:projectId',
-        element: <ProjectBoardPage />,
+        // App shell. Remaining placeholder screens fill in over Phases 5-7.
+        element: <AppShell />,
+        children: [
+          { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/issues', element: <IssuesPage /> },
+          { path: '/issues/:issueKey', element: <IssueFullPage /> },
+          { path: '/projects', element: <ProjectsPage /> },
+          { path: '/p/:key', element: <Navigate to="board" replace /> },
+          { path: '/p/:key/board', element: <BoardPage /> },
+          { path: '/p/:key/backlog', element: <BacklogPage /> },
+          { path: '/p/:key/sprints', element: <SprintsPage /> },
+          { path: '/p/:key/reports', element: <ReportsPage /> },
+          { path: '/p/:key/timeline', element: <TimelinePage /> },
+          { path: '/p/:key/members', element: <ProjectMembersPage /> },
+          ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
+          { path: '/team', element: <TeamPage /> },
+          { path: '/settings', element: <SettingsPage /> },
+        ],
       },
     ],
   },

@@ -1,8 +1,6 @@
 import prisma from "../lib/prisma.js";
-import { conflict, notFound } from "../lib/errors.js";
 import { firstFree, slugify } from "../lib/naming.js";
 import { bootstrapWorkspace } from "./bootstrap.service.js";
-import { getSystemRoleId } from "./lookup.service.js";
 
 /**
  * The old two-value role the current web app expects. Owner and Admin map to
@@ -61,59 +59,4 @@ export async function getUserWorkspaces(userId: string) {
         roleId: membership.role.id,
         roleName: membership.role.name,
     }));
-}
-
-export async function inviteUserToWorkspace(
-    _requesterUserId: string,
-    workspaceId: string,
-    email: string
-) {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const targetUser = await prisma.user.findUnique({
-        where: { email: normalizedEmail },
-    });
-
-    if (!targetUser) {
-        throw notFound("User not found");
-    }
-
-    const existingMember = await prisma.workspaceMember.findUnique({
-        where: {
-            userId_workspaceId: { userId: targetUser.id, workspaceId },
-        },
-    });
-
-    if (existingMember) {
-        throw conflict("User is already a member of this workspace");
-    }
-
-    const memberRoleId = await getSystemRoleId(workspaceId, "member");
-
-    return prisma.$transaction(async (tx) => {
-        const member = await tx.workspaceMember.create({
-            data: { userId: targetUser.id, workspaceId, roleId: memberRoleId },
-            select: {
-                id: true,
-                userId: true,
-                workspaceId: true,
-                roleId: true,
-                createdAt: true,
-                role: { select: { name: true, systemKey: true } },
-            },
-        });
-
-        // Workspace members can open every project (no project-level role yet).
-        const projects = await tx.project.findMany({
-            where: { workspaceId },
-            select: { id: true },
-        });
-        await tx.projectMember.createMany({
-            data: projects.map((p) => ({ projectId: p.id, userId: targetUser.id })),
-            skipDuplicates: true,
-        });
-
-        const { role, ...rest } = member;
-        return { ...rest, role: legacyRole(role.systemKey), roleName: role.name };
-    });
 }

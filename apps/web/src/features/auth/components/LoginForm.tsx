@@ -105,7 +105,7 @@ export function LoginForm() {
         description: 'Redirecting to your SprintIQ workspace...',
       })
 
-      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/app'
+      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/dashboard'
       setTimeout(() => {
         navigate(fromPath, { replace: true })
       }, 600)
@@ -304,6 +304,7 @@ export function LoginForm() {
           <span>Don't have an account?</span>
           <Link
             to="/signup"
+            state={location.state}
             className="ml-1.5 font-semibold text-primary hover:text-primary/80 transition-colors focus:outline-none focus:underline"
           >
             Create account

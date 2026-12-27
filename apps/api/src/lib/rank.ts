@@ -46,3 +46,20 @@ export function rankBetween(before: string | null, after: string | null): string
 
 /** A rank after `last` (the current end of the list), or the first rank. */
 export const rankAfter = (last: string | null) => rankBetween(last, null);
+
+/** Ranks longer than this trigger a rebalance of the project's list. */
+export const MAX_RANK_LENGTH = 24;
+
+/**
+ * `count` evenly spaced, equal-length ranks in ascending order, used to
+ * rebalance a list whose ranks have grown long from repeated inserts.
+ * Each ends in "i" (mid alphabet), so none ends in "0" and every gap has room.
+ */
+export function evenRanks(count: number): string[] {
+    if (count <= 0) return [];
+    let width = 1;
+    while (BASE ** width < count + 1) width++;
+    width++; // spare digit: gaps of at least ~36 between neighbours
+    const step = Math.floor(BASE ** width / (count + 1));
+    return Array.from({ length: count }, (_, i) => ((i + 1) * step).toString(BASE).padStart(width, "0") + "i");
+}

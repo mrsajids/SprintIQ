@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Card,
   CardHeader,
@@ -44,11 +44,14 @@ function GoogleIcon({ className }: { className?: string }) {
 
 export function SignupForm() {
   const navigate = useNavigate()
+  // Coming from an invite link: prefill its email and go back there afterwards.
+  const location = useLocation()
+  const inviteState = location.state as { from?: { pathname?: string }; email?: string } | null
   const { register } = useAuth()
 
   // Form Fields
   const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(inviteState?.email ?? '')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
@@ -138,7 +141,7 @@ export function SignupForm() {
       })
 
       setTimeout(() => {
-        navigate('/app', { replace: true })
+        navigate(inviteState?.from?.pathname || '/dashboard', { replace: true })
       }, 800)
     } catch (err) {
       const message =
@@ -382,6 +385,7 @@ export function SignupForm() {
         <span>Already have an account?</span>
         <Link
           to="/login"
+          state={inviteState}
           className="ml-1.5 font-semibold text-primary hover:text-primary/80 transition-colors focus:outline-none focus:underline"
         >
           Sign in
