@@ -1,11 +1,12 @@
 // The issue detail content, shared by every layout (drawer, modal, full page, split view).
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { CommentText, MentionTextarea, toEditable, toStored, type MentionPerson, type MentionTextareaHandle } from './mentions'
 import { useNavigate } from 'react-router-dom'
 import { Dialog as D } from 'radix-ui'
 import { toast } from 'sonner'
 import {
   AlignLeft, CalendarDays, ChevronRight, CircleDot, Clock, Hash, Layers, Link2, ListChecks, Maximize2, MessageSquare, MoreHorizontal, Pencil,
-  Plus, SearchX, Tag, Timer, Trash2, User, X,
+  Ban, Plus, SearchX, Tag, Timer, Trash2, User, X,
 } from 'lucide-react'
 import { ApiError } from '@/api'
 import { cn, timeAgo } from '@/lib/utils'
@@ -19,6 +20,7 @@ import {
   Avatar, Button, EmptyState, IssueTypeIcon, Menu, MenuContent, MenuItem, MenuTrigger, Picker, PriorityIcon, PropertyChip, Skeleton, Spinner,
   StatusIcon, Tooltip,
 } from '@/design/ui'
+import { useDependencies, useDependencyActions, type DependencyRef } from '@/features/timeline'
 import { formatDate } from '@/screens/common'
 import { useShell } from '../shell-context'
 
@@ -400,6 +402,85 @@ function ChildrenSection({ issue, config, go, canCreate }: { issue: IssueDetail;
   )
 }
 
+
+/* ------------------------------ Dependencies ------------------------------ */
+
+function DependencyList({ title, items, empty, go, onRemove, canEdit }: {
+  title: string; items: DependencyRef[]; empty: string; go: (key: string) => void; onRemove: (d: DependencyRef) => void; canEdit: boolean
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-fg-3">{title}</p>
+      <div className="overflow-hidden rounded-xl border border-line">
+        {items.length === 0 && <div className="px-3.5 py-3 text-[13px] text-fg-3">{empty}</div>}
+        {items.map((d) => {
+          const finished = d.statusCategory === 'DONE' || d.statusCategory === 'CANCELED'
+          return (
+            <div key={d.dependencyId} className="group flex h-10 items-center gap-3 border-b border-line px-3.5 text-[13px] last:border-0 hover:bg-subtle/60">
+              <button onClick={() => go(d.key)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <StatusIcon category={d.statusCategory} color={d.statusColor} />
+                <span className="w-16 shrink-0 font-mono text-[11px] text-fg-3">{d.key}</span>
+                <span className={cn('min-w-0 flex-1 truncate', finished && 'text-fg-3 line-through decoration-fg-3/50')}>{d.title}</span>
+              </button>
+              {canEdit && (
+                <Tooltip content="Remove link">
+                  <Button variant="ghost" size="icon-xs" aria-label={`Remove link to ${d.key}`} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onRemove(d)}><X /></Button>
+                </Tooltip>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** "Blocked by" and "Blocks": links to other issues of the workspace; loops are refused by the API. */
+function DependenciesSection({ issue, go, canEdit }: { issue: IssueDetail; go: (key: string) => void; canEdit: boolean }) {
+  const { workspace } = useShell()
+  const { data } = useDependencies(issue.id)
+  const actions = useDependencyActions(issue.id)
+  const candidates = useIssues(canEdit ? workspace?.id : undefined, { projectId: [issue.projectId], subtasks: 'false' })
+  if (issue.type.level === 'SUBTASK') return null
+
+  const blockedBy = data?.blockedBy ?? []
+  const blocks = data?.blocks ?? []
+  const linked = new Set([issue.id, ...blockedBy.map((d) => d.id), ...blocks.map((d) => d.id)])
+  const items = (candidates.data?.pages.flatMap((p) => p.items) ?? [])
+    .filter((i) => !linked.has(i.id))
+    .map((i) => ({ value: i.id, label: i.title, hint: i.key, keywords: i.key, icon: <StatusIcon category={i.statusCategory} color={i.statusColor} /> }))
+  const add = (input: { blockedBy: string } | { blocks: string }) =>
+    actions.add.mutate(input, { onError: (e) => toast.error(errorText(e)) })
+  const remove = (d: DependencyRef) =>
+    actions.remove.mutate(d.dependencyId, { onSuccess: () => toast.success(`Link to ${d.key} removed`), onError: (e) => toast.error(errorText(e)) })
+  const open = blockedBy.filter((d) => d.statusCategory !== 'DONE' && d.statusCategory !== 'CANCELED').length
+
+  return (
+    <section className="mt-8">
+      <SectionTitle
+        icon={<Ban />}
+        aside={canEdit && (
+          <>
+            <Picker value={null} onChange={(v) => add({ blockedBy: v })} items={items} placeholder="Blocked by…" emptyText="No issues to link" align="end" width={320}>
+              <Button variant="ghost" size="xs"><Plus />Blocked by</Button>
+            </Picker>
+            <Picker value={null} onChange={(v) => add({ blocks: v })} items={items} placeholder="Blocks…" emptyText="No issues to link" align="end" width={320}>
+              <Button variant="ghost" size="xs"><Plus />Blocks</Button>
+            </Picker>
+          </>
+        )}
+      >
+        Dependencies
+        {open > 0 && <span className="ml-2 text-xs font-normal text-warning">Blocked by {open} open issue{open === 1 ? '' : 's'}</span>}
+      </SectionTitle>
+      <div className="grid gap-4">
+        <DependencyList title="Blocked by" items={blockedBy} empty="Nothing blocks this issue." go={go} onRemove={remove} canEdit={canEdit} />
+        <DependencyList title="Blocks" items={blocks} empty="This issue blocks nothing." go={go} onRemove={remove} canEdit={canEdit} />
+      </div>
+    </section>
+  )
+}
+
 /* ------------------------------ Activity ------------------------------ */
 
 const FIELD_NAMES: Record<string, string> = {
@@ -418,6 +499,8 @@ function describe(a: ActivityRow, config: WorkspaceConfig, sprints: SprintRow[])
     case 'ASSIGNED': return a.toValue ? <>assigned it to {b(member(a.toValue))}</> : 'removed the assignee'
     case 'MOVED_TO_SPRINT': return a.toValue ? <>moved it to {b(sprints.find((s) => s.id === a.toValue)?.name ?? 'a sprint')}</> : 'moved it to the backlog'
   }
+  if (a.field === 'blockedBy') return a.toValue ? <>marked it blocked by {b(a.toValue)}</> : <>removed the block by {b(a.fromValue)}</>
+  if (a.field === 'blocks') return a.toValue ? <>marked it as blocking {b(a.toValue)}</> : <>removed the block on {b(a.fromValue)}</>
   const field = FIELD_NAMES[a.field ?? ''] ?? a.field ?? 'a field'
   if (!a.toValue) return a.field === 'description' ? 'updated the description' : <>cleared the {field}</>
   switch (a.field) {
@@ -432,11 +515,15 @@ function describe(a: ActivityRow, config: WorkspaceConfig, sprints: SprintRow[])
   }
 }
 
-function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { comment: Comment; canEdit: boolean; canDelete: boolean; workspaceId: string; taskId: string }) {
+function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId, people }: {
+  comment: Comment; canEdit: boolean; canDelete: boolean; workspaceId: string; taskId: string; people: MentionPerson[]
+}) {
   const { edit, remove } = useCommentActions(workspaceId, taskId)
   const [draft, setDraft] = useState<string | null>(null)
+  const editor = useRef<MentionTextareaHandle>(null)
+  const editable = toEditable(comment.body)
   const commit = () => {
-    const body = draft?.trim()
+    const body = draft?.trim() && toStored(draft.trim(), editor.current?.picked ?? editable.picked)
     if (body && body !== comment.body) edit.mutate({ id: comment.id, body }, { onError: (e) => toast.error(errorText(e)) })
     setDraft(null)
   }
@@ -449,7 +536,7 @@ function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { com
           <span className="text-fg-3">· {timeAgo(comment.createdAt)}{comment.editedAt && ' · edited'}</span>
           {(canEdit || canDelete) && draft === null && (
             <span className="ml-auto flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-              {canEdit && <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(comment.body)}><Pencil /></Button>}
+              {canEdit && <Button variant="ghost" size="icon-xs" aria-label="Edit comment" onClick={() => setDraft(editable.text)}><Pencil /></Button>}
               {canDelete && <Button variant="ghost" size="icon-xs" aria-label="Delete comment"
                 onClick={() => window.confirm('Delete this comment?') && remove.mutate(comment.id, { onError: (e) => toast.error(errorText(e)) })}>
                 <Trash2 />
@@ -458,10 +545,10 @@ function CommentItem({ comment, canEdit, canDelete, workspaceId, taskId }: { com
           )}
         </div>
         {draft === null ? (
-          <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-2">{comment.body}</p>
+          <CommentText body={comment.body} className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-2" />
         ) : (
           <div className="mt-1">
-            <textarea autoFocus rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit comment"
+            <MentionTextarea ref={editor} people={people} initialPicked={editable.picked} autoFocus rows={3} value={draft} onValueChange={setDraft} aria-label="Edit comment"
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') commit()
                 if (e.key === 'Escape') { e.stopPropagation(); setDraft(null) }
@@ -493,10 +580,12 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
     ...(activity.data ?? []).filter((a) => a.action !== 'COMMENTED').map((a) => ({ at: a.createdAt, row: a })),
   ].sort((x, y) => x.at.localeCompare(y.at))
 
+  const composer = useRef<MentionTextareaHandle>(null)
+  const people: MentionPerson[] = config.members.map((m) => ({ id: m.id, name: m.name, avatarColor: m.avatarColor, email: m.email }))
   const post = () => {
     const text = body.trim()
     if (!text) return
-    add.mutate(text, { onSuccess: () => setBody(''), onError: (e) => toast.error(errorText(e)) })
+    add.mutate(toStored(text, composer.current?.picked ?? new Map()), { onSuccess: () => setBody(''), onError: (e) => toast.error(errorText(e)) })
   }
   const count = comments.data?.length ?? issue.commentCount
 
@@ -511,7 +600,7 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
             e.comment ? (
               <CommentItem key={e.comment.id} comment={e.comment} workspaceId={workspace!.id} taskId={issue.id}
                 canEdit={e.comment.author.id === user?.id && access.comment}
-                canDelete={(e.comment.author.id === user?.id && access.comment) || access.moderate} />
+                canDelete={(e.comment.author.id === user?.id && access.comment) || access.moderate} people={people} />
             ) : (
               <li key={e.row!.id} className="relative flex items-center gap-3 text-[13px] text-fg-2">
                 <span className="flex size-[27px] shrink-0 items-center justify-center">
@@ -530,13 +619,16 @@ function ActivitySection({ issue, config, sprints, access }: { issue: IssueDetai
           <li className="relative flex gap-3">
             {user && <Avatar member={user} size="lg" className="size-[27px] ring-4 ring-surface" />}
             <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface shadow-app-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
-              <textarea
+              <MentionTextarea
+                ref={composer}
+                people={people}
+                placement="above"
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
+                onValueChange={setBody}
                 onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') post() }}
                 rows={2}
                 maxLength={10_000}
-                placeholder="Leave a comment…"
+                placeholder="Leave a comment… Type @ to mention someone"
                 aria-label="New comment"
                 className="block w-full resize-none bg-transparent px-3.5 pt-2.5 text-[13.5px] text-fg outline-none placeholder:text-fg-3"
               />
@@ -712,6 +804,7 @@ export function IssueBody({ issueKey, mode, onClose }: { issueKey: string; mode:
 
             <DescriptionEditor key={`d-${issue.id}`} issue={issue} save={save} readOnly={!access.edit} />
             <ChildrenSection key={`c-${issue.id}`} issue={issue} config={config} go={go} canCreate={access.create} />
+            <DependenciesSection issue={issue} go={go} canEdit={access.edit} />
             <ActivitySection issue={issue} config={config} sprints={sprints} access={access} />
           </div>
 

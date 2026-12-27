@@ -6,7 +6,6 @@ import type {
   LoginPayload,
   LoginResponse,
   RefreshResponse,
-  ProtectedResponse,
   AuthTokens,
 } from '@sprintiq/shared-types'
 
@@ -18,7 +17,6 @@ export type {
   LoginPayload,
   LoginResponse,
   RefreshResponse,
-  ProtectedResponse,
   AuthTokens,
 }
 
@@ -33,6 +31,5 @@ export interface AuthContextType {
   login: (payload: LoginPayload) => Promise<LoginResponse>
   register: (payload: RegisterPayload) => Promise<RegisterResponse>
   logout: () => Promise<void>
-  testProtected: () => Promise<ProtectedResponse>
   clearError: () => void
 }

@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth'
 import { useTheme } from '@/components/common/ThemeProvider'
 import { CreateWorkspaceDialog } from '@/features/workspaces'
 import { NewProjectDialog } from '@/screens/projects/NewProjectDialog'
+import { NotificationBell } from './NotificationBell'
 import type { IssueViewMode, ThemePreference } from '@/features/app-config'
 import { Logo, LogoMark } from '@/design/logo'
 import {
@@ -341,6 +342,7 @@ function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
             </Button>
           </Tooltip>
         )}
+        <NotificationBell />
         <ThemeToggle {...themePref} />
         <UserMenu {...themePref} />
       </div>

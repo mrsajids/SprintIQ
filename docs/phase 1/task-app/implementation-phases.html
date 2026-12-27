@@ -134,7 +134,7 @@
 
 <script>
 const milestones = [
-{ num:"01", title:"Data model & migration", steps:[
+{ num:"01", done:true, title:"Data model & migration", steps:[
   {t:"Create branch feat/phase-1-data-model", d:"All Phase 1 work happens on this branch and is merged after review."},
   {t:"Review and approve the new Prisma schema", d:"Configurable things become tables: WorkflowStatus, WorkflowTransition, IssueType, Priority, Label, Role, Permission, RolePermission, ProjectMember, UserPreference, WorkspaceSetting, ProjectFavorite. Plus Comment, Activity, Notification, Milestone, Dependency. Task gets number, type, status, priority, assignee, parent/epic, estimate, rank and dates."},
   {t:"Write the schema migration (additive)", d:"New tables and nullable columns first, so nothing existing breaks. Old enum columns are dropped only after the data has been moved."},
@@ -148,7 +148,7 @@ const milestones = [
   {t:"Smoke test the current web app", d:"Log in, open a project board, create and move a task. Everything that worked before must still work."}
 ], checkpoint:"Migration runs on an existing database without losing data, the seed works, and the current app still works."},
 
-{ num:"02", title:"App shell & design system", steps:[
+{ num:"02", done:true, title:"App shell & design system", steps:[
   {t:"Port design tokens into apps/web", d:"Bring the prototype's colours, surfaces and motion into globals.css, keeping the shadcn variable names the landing and auth pages use."},
   {t:"Port UI components", d:"Button, badge, dialog, menu, tooltip, popover, picker, avatar, tabs, switch and the issue icons (type, priority, status)."},
   {t:"Add TanStack Query", d:"Query client, an auth-aware fetcher built on the existing api client, and per-feature hooks."},
@@ -159,7 +159,7 @@ const milestones = [
   {t:"Route skeleton for every screen", d:"/dashboard, /issues, /issues/:key, /projects, /p/:key/board|backlog|sprints|timeline|reports|members, /team, /settings."}
 ], checkpoint:"Log in and see the new app shell with real workspace data; theme persists after reload."},
 
-{ num:"03", title:"Projects & Issues", steps:[
+{ num:"03", done:true, title:"Projects & Issues", steps:[
   {t:"API: projects", d:"List, create, update (key, colour, icon, lead, health, dates) and favourite/unfavourite."},
   {t:"API: issue list with filters", d:"Filter by project, type, status, priority, assignee, label and text; paginated."},
   {t:"API: create/update/delete issues", d:"Issue numbers come from the project counter inside a transaction, so keys never collide. Subtasks use parentId; epics use epicId."},
@@ -172,7 +172,7 @@ const milestones = [
   {t:"Tests: numbering and filters", d:"Concurrent creates get unique numbers; filters return the right issues."}
 ], checkpoint:"Create, filter, open and edit real issues, with subtasks and comments."},
 
-{ num:"04", title:"Board, Backlog & Sprints", steps:[
+{ num:"04", done:true, title:"Board, Backlog & Sprints", steps:[
   {t:"Fractional ranking utility + tests", d:"String ranks so moving one card updates one row."},
   {t:"API: PATCH /tasks/:id/move", d:"Changes status and rank together; respects workflow transitions and reports WIP-limit overflows."},
   {t:"API: backlog reorder and move to sprint", d:"Drag in the backlog or into a sprint."},
@@ -182,7 +182,7 @@ const milestones = [
   {t:"Sprints UI", d:"Sprint cards with progress, start and complete flows."}
 ], checkpoint:"Run a full sprint from planning to completion in the real app."},
 
-{ num:"05", title:"Team, roles & permissions", steps:[
+{ num:"05", done:true, title:"Team, roles & permissions", steps:[
   {t:"API: roles and role permissions", d:"Create, rename, recolour, duplicate and delete custom roles; toggle permissions. Built-in roles locked as in the prototype."},
   {t:"requirePermission middleware", d:"Resolves the user's role (project override first, then workspace role) and checks the permission key. Cached in Redis."},
   {t:"Apply permissions to every protected route", d:"Issues, sprints, projects, members, settings."},
@@ -193,23 +193,23 @@ const milestones = [
 ], checkpoint:"A Viewer really can't edit, and custom roles work end to end."},
 
 { num:"06", title:"Dashboard, Reports & Timeline", steps:[
-  {t:"API: burndown", d:"Remaining points per day for a sprint, from completedAt."},
-  {t:"API: velocity", d:"Committed vs completed points for recent sprints."},
-  {t:"API: workload and dashboard summary", d:"Open points per person vs capacity; open, in-progress, completed-this-week and overdue counts."},
-  {t:"API: milestones and dependencies", d:"Create, update and delete."},
-  {t:"Dashboard UI", d:"KPI tiles, active sprints, throughput, my issues, workload, activity."},
-  {t:"Reports UI", d:"Burndown, velocity and epic progress charts."},
-  {t:"Timeline UI", d:"Gantt of epics with milestones, dependencies and a today line."}
+  {t:"API and UI: notifications", d:"Created from activity (assignments, mentions, status changes); list, mark read, unread count in the shell.", done:true},
+  {t:"Email notifications", d:"Skipped for now; can be added later behind the same notification rows."},
+  {t:"API: dashboard summary and workload", d:"Open, in-progress, completed-this-week and overdue counts; open points per person.", done:true},
+  {t:"API: burndown, velocity and breakdown", d:"Burndown rebuilt from status-change activity; velocity for the last 6 sprints; open issues by status, type, priority and assignee.", done:true},
+  {t:"API: milestones, dependencies and timeline", d:"Milestone CRUD; blocked-by links with self, duplicate and loop checks; one timeline call.", done:true},
+  {t:"Dashboard UI", d:"Stat tiles, my work, active sprints, team workload, recent activity.", done:true},
+  {t:"Reports UI", d:"Burndown and velocity charts with table views, breakdown bars.", done:true},
+  {t:"Timeline UI", d:"Gantt with zoom, drag and resize, milestones, sprints lane, dependency arrows, today line.", done:true}
 ], checkpoint:"Charts and the timeline show real numbers calculated by the API."},
 
 { num:"07", title:"Configuration & quality", steps:[
-  {t:"Settings: statuses and transitions", d:"Add, rename, recolour, reorder statuses, set WIP limits and allowed moves."},
-  {t:"Settings: issue types, priorities and labels", d:"Editors for each, stored per workspace."},
-  {t:"Settings: workspace settings", d:"Default sprint length, week start and other WorkspaceSetting values."},
-  {t:"Notifications", d:"List, mark read, created from activity (mentions, assignments, status changes)."},
+  {t:"Settings API", d:"Statuses (create, rename, reorder, delete with move, WIP), allowed moves, issue types, priorities, labels, workspace settings.", done:true},
+  {t:"Settings screen", d:"General, Workflow, Issue types, Priorities and Labels tabs; read-only for users without the permission.", done:true},
+  {t:"Cleanup", d:"Removed unused web scaffolding and the old board endpoint.", done:true},
+  {t:"API test coverage for core flows", d:"HTTP end-to-end suite, schema tests, coverage report (npm run test:coverage): 112 tests, 92.6% statements.", done:true},
   {t:"Responsive and dark-mode pass", d:"Check every screen on mobile, tablet and desktop in both themes."},
-  {t:"Docker and CI update", d:"Run migrations and tests in CI; update the Dockerfiles and docker-compose."},
-  {t:"API test coverage for core flows", d:"Issues, sprints, permissions and configuration."}
+  {t:"Docker and CI update", d:"Run migrations and tests in CI; update the Dockerfiles and docker-compose."}
 ], checkpoint:"Admins can customise the workflow, tests pass in CI, Docker images build."},
 
 { num:"✓", title:"Release", exit:true, steps:[
@@ -237,9 +237,19 @@ async function loadState() {
       appState.theme = parsed.theme || 'dark';
       appState.progress = parsed.progress || {};
     }
+    appState.seeded = JSON.parse(savedState || '{}').seeded;
   } catch (e) {
     // nothing saved yet — first visit, keep defaults
   }
+}
+
+function seedDone() {
+  if (appState.seeded === 2) return;
+  milestones.forEach((m, mi) => m.steps.forEach((st, si) => {
+    if ((m.done || st.done) && appState.progress[stepId(mi, si)] === undefined) appState.progress[stepId(mi, si)] = true;
+  }));
+  appState.seeded = 2;
+  saveState();
 }
 
 async function saveState() {
@@ -337,6 +347,7 @@ function updateProgress() {
 
 async function init() {
   await loadState();
+  seedDone();
   applyTheme();
   renderNav();
   renderDetail();
