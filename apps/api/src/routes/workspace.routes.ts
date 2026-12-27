@@ -2,7 +2,6 @@ import { Router } from "express";
 import {
     create,
     list,
-    invite,
     config,
     permissions,
 } from "../controllers/workspace.controller.js";
@@ -11,13 +10,21 @@ import { addLabel, getByKey, labels, listByWorkspace as listIssues } from "../co
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
+import { create as createRole, roles } from "../controllers/role.controller.js";
+import { deleteMember, invitations, invite as inviteByEmail, members, patchMember } from "../controllers/member.controller.js";
 
 const router = Router();
 
 router.post("/", authMiddleware, create);
 router.get("/", authMiddleware, list);
-router.post("/:id/invite", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.memberInvite), invite);
 router.get("/:id/permissions", authMiddleware, workspaceMemberMiddleware, permissions);
+router.get("/:id/members", authMiddleware, workspaceMemberMiddleware, members);
+router.patch("/:id/members/:userId", authMiddleware, workspaceMemberMiddleware, patchMember);
+router.delete("/:id/members/:userId", authMiddleware, workspaceMemberMiddleware, deleteMember);
+router.get("/:id/roles", authMiddleware, workspaceMemberMiddleware, roles);
+router.post("/:id/roles", authMiddleware, workspaceMemberMiddleware, createRole);
+router.get("/:id/invitations", authMiddleware, workspaceMemberMiddleware, invitations);
+router.post("/:id/invitations", authMiddleware, workspaceMemberMiddleware, inviteByEmail);
 router.get("/:id/config", authMiddleware, workspaceMemberMiddleware, config);
 router.get("/:id/projects", authMiddleware, workspaceMemberMiddleware, listByWorkspace);
 router.get("/:id/issues", authMiddleware, workspaceMemberMiddleware, listIssues);

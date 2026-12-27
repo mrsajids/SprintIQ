@@ -66,7 +66,7 @@ function SectionLabel({ children, collapsed }: { children: ReactNode; collapsed:
 }
 
 function SidebarContent({ collapsed, onNavigate, openDialog }: { collapsed: boolean; onNavigate?: () => void; openDialog: (d: keyof Dialogs) => void }) {
-  const { workspaces, workspace, projects, project, switchWorkspace, savePrefs } = useShell()
+  const { workspaces, workspace, projects, project, switchWorkspace, savePrefs, can } = useShell()
   const navigate = useNavigate()
   const favorites = projects.filter((p) => p.isFavorite)
 
@@ -142,8 +142,8 @@ function SidebarContent({ collapsed, onNavigate, openDialog }: { collapsed: bool
                         <span className="font-mono text-[11px] text-fg-3">{p.key}</span>
                       </MenuItem>
                     ))}
-                    {projects.length > 0 && <MenuSeparator />}
-                    <MenuItem onSelect={() => openDialog('project')}><Plus />Create project</MenuItem>
+                    {projects.length > 0 && can('project.create') && <MenuSeparator />}
+                    {can('project.create') && <MenuItem onSelect={() => openDialog('project')}><Plus />Create project</MenuItem>}
                   </MenuContent>
                 </Menu>
               </div>
@@ -313,7 +313,8 @@ function UserMenu({ theme, change }: ReturnType<typeof useThemePreference>) {
 function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const crumbs = useCrumbs()
   const themePref = useThemePreference()
-  const { projects, openNewIssue } = useShell()
+  const { projects, openNewIssue, can } = useShell()
+  const canCreate = projects.some((p) => can('issue.create', p.id))
   return (
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur-md md:px-4">
       <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onOpenNav} aria-label="Open navigation">
@@ -333,7 +334,7 @@ function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
         ))}
       </ol>
       <div className="ml-auto flex items-center gap-1">
-        {projects.length > 0 && (
+        {canCreate && (
           <Tooltip content="New issue" shortcut={['C']}>
             <Button variant="primary" size="sm" onClick={() => openNewIssue()} className="mr-1">
               <Plus /> <span className="hidden sm:inline">New issue</span>
@@ -352,20 +353,21 @@ function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
 function ShellLayout() {
   const { pathname } = useLocation()
   const client = useQueryClient()
-  const { prefs, workspace, projects, loading, switchWorkspace, openNewIssue } = useShell()
+  const { prefs, workspace, projects, loading, switchWorkspace, openNewIssue, can } = useShell()
+  const canCreate = projects.some((p) => can('issue.create', p.id))
 
   // "C" opens the new-issue dialog, unless the user is typing somewhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (e.key.toLowerCase() !== 'c' || e.metaKey || e.ctrlKey || e.altKey || !projects.length) return
+      if (e.key.toLowerCase() !== 'c' || e.metaKey || e.ctrlKey || e.altKey || !canCreate) return
       if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || document.querySelector('[role="dialog"]')) return
       e.preventDefault()
       openNewIssue()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [projects.length, openNewIssue])
+  }, [canCreate, openNewIssue])
   const [mobileNav, setMobileNav] = useState(false)
   const [dialogs, setDialogs] = useState<Dialogs>({ workspace: false, project: false })
   const collapsed = prefs?.sidebarCollapsed ?? false

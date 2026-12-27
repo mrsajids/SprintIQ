@@ -304,6 +304,7 @@ export function LoginForm() {
           <span>Don't have an account?</span>
           <Link
             to="/signup"
+            state={location.state}
             className="ml-1.5 font-semibold text-primary hover:text-primary/80 transition-colors focus:outline-none focus:underline"
           >
             Create account

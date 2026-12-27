@@ -25,7 +25,7 @@ export async function listComments(userId: string, taskId: string) {
 }
 
 export async function addComment(userId: string, taskId: string, body: string) {
-    const task = await taskForMember(userId, taskId, PERM.issueEdit);
+    const task = await taskForMember(userId, taskId, PERM.commentCreate);
     return prisma.$transaction(async (tx) => {
         const comment = await tx.comment.create({ data: { taskId, authorId: userId, body }, include: { author } });
         await logActivity(tx, { workspaceId: task.project.workspaceId, projectId: task.projectId, taskId, actorId: userId }, [
@@ -36,7 +36,7 @@ export async function addComment(userId: string, taskId: string, body: string) {
 }
 
 /**
- * Only the author may edit a comment, and only while they can still edit issues.
+ * Only the author may edit a comment, and only while they can still comment.
  * Deleting is also allowed for people who manage members (moderation).
  */
 async function ownComment(userId: string, commentId: string, moderate = false) {
@@ -45,7 +45,7 @@ async function ownComment(userId: string, commentId: string, moderate = false) {
     const { keys } = await taskForMember(userId, comment.taskId);
     if (moderate && keys.has(PERM.memberManage)) return;
     if (comment.authorId !== userId) throw forbidden("You can only change your own comments");
-    if (!keys.has(PERM.issueEdit)) throw forbidden("You don't have permission to do this");
+    if (!keys.has(PERM.commentCreate)) throw forbidden("You don't have permission to do this");
 }
 
 export async function editComment(userId: string, commentId: string, body: string) {

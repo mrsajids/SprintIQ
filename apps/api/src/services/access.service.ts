@@ -3,14 +3,12 @@ import { forbidden, notFound } from "../lib/errors.js";
 
 const NOT_A_MEMBER = "You are not a member of this workspace";
 
-/**
- * Permission keys (rows of the Permission table) checked by the API.
- * Comments count as editing an issue. Project settings and archiving use "project.delete"
- * ("Archive or delete the project") until a dedicated key is added.
- */
+/** Permission keys (rows of the Permission table) checked by the API. */
 export const PERM = {
     projectCreate: "project.create",
-    projectManage: "project.delete",
+    projectEdit: "project.edit",
+    projectDelete: "project.delete",
+    commentCreate: "comment.create",
     memberInvite: "member.invite",
     memberManage: "member.manage",
     workflowEdit: "workflow.edit",

@@ -52,7 +52,8 @@ function Column({ status, ids, byId, onOpen, onAdd, highlight }: {
   ids: string[]
   byId: Map<string, Issue>
   onOpen: (issue: Issue) => void
-  onAdd: () => void
+  /** Absent when the user can't create issues here. */
+  onAdd?: () => void
   highlight: boolean
 }) {
   const { setNodeRef } = useDroppable({ id: status.id })
@@ -82,9 +83,11 @@ function Column({ status, ids, byId, onOpen, onAdd, highlight }: {
               </span>
             </Tooltip>
           )}
-          <Tooltip content="Add issue">
-            <Button variant="ghost" size="icon-xs" aria-label={`Add issue to ${status.name}`} onClick={onAdd}><Plus /></Button>
-          </Tooltip>
+          {onAdd && (
+            <Tooltip content="Add issue">
+              <Button variant="ghost" size="icon-xs" aria-label={`Add issue to ${status.name}`} onClick={onAdd}><Plus /></Button>
+            </Tooltip>
+          )}
         </div>
       </header>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -106,7 +109,7 @@ function Column({ status, ids, byId, onOpen, onAdd, highlight }: {
 export function BoardPage() {
   const { key } = useParams()
   const { user } = useAuth()
-  const { workspace, projects, openIssue, openNewIssue } = useShell()
+  const { workspace, projects, openIssue, openNewIssue, can } = useShell()
   const project = projects.find((p) => p.key === key)
   const { data: config } = useWorkspaceConfig(workspace?.id)
   const sprints = useSprints(project?.id)
@@ -259,7 +262,7 @@ export function BoardPage() {
             </div>
             <Progress value={active.points ? active.donePoints / active.points : 0} size="sm" color={project.color} />
           </div>
-          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'complete', sprint: active })}><Flag />Complete sprint</Button>
+          {can('sprint.manage', project.id) && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'complete', sprint: active })}><Flag />Complete sprint</Button>}
           </div>
         )
       }
@@ -299,11 +302,11 @@ export function BoardPage() {
       ) : board.isError ? (
         <EmptyState icon={<Columns3 />} title="Could not load the board" description={board.error.message} />
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
+        <DndContext sensors={can('issue.edit', project.id) ? sensors : []} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
           onDragCancel={() => { reset(); setOverride(null) }}>
           <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
             {statuses.map((s) => (
-              <Column key={s.id} status={s} ids={columns[s.id] ?? []} byId={byId} onOpen={(i) => openIssue(i.key)} onAdd={() => add(s.id)}
+              <Column key={s.id} status={s} ids={columns[s.id] ?? []} byId={byId} onOpen={(i) => openIssue(i.key)} onAdd={can('issue.create', project.id) ? () => add(s.id) : undefined}
                 highlight={!!dragging && overCol === s.id && dragging.statusId !== s.id} />
             ))}
           </div>

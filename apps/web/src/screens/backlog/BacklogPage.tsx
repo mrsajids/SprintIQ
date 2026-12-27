@@ -77,7 +77,8 @@ function Section({ id, title, meta, badge, actions, ids, byId, onOpen, onAdd, hi
   ids: string[]
   byId: Map<string, Issue>
   onOpen: (issue: Issue) => void
-  onAdd: () => void
+  /** Absent when the user can't create issues here. */
+  onAdd?: () => void
   highlight: boolean
   footer?: ReactNode
 }) {
@@ -105,7 +106,7 @@ function Section({ id, title, meta, badge, actions, ids, byId, onOpen, onAdd, hi
         </SortableContext>
       )}
       <div className="flex items-center border-t border-line px-1.5 py-1">
-        <Button variant="ghost" size="xs" className="text-fg-3" onClick={onAdd}><Plus />Add issue</Button>
+        {onAdd && <Button variant="ghost" size="xs" className="text-fg-3" onClick={onAdd}><Plus />Add issue</Button>}
         {footer}
       </div>
     </Card>
@@ -117,7 +118,7 @@ function Section({ id, title, meta, badge, actions, ids, byId, onOpen, onAdd, hi
 
 export function BacklogPage() {
   const { key } = useParams()
-  const { workspace, projects, openIssue, openNewIssue } = useShell()
+  const { workspace, projects, openIssue, openNewIssue, can } = useShell()
   const project = projects.find((p) => p.key === key)
   const kanban = project?.method === 'KANBAN'
   const sprints = useSprints(project?.id)
@@ -207,7 +208,9 @@ export function BacklogPage() {
   }
   const active = open.find((s) => s.status === 'ACTIVE')
   const dragging = dragId ? byId.get(dragId) : undefined
-  const sprintActions = (s: Sprint) => (
+  const canCreate = can('issue.create', project.id)
+  const canPlan = can('sprint.manage', project.id)
+  const sprintActions = (s: Sprint) => canPlan && (
     <>
       {s.status === 'ACTIVE' ? (
         <Button size="xs" onClick={() => setDialog({ kind: 'complete', sprint: s })}><Flag />Complete</Button>
@@ -229,12 +232,12 @@ export function BacklogPage() {
     <Page
       title="Backlog"
       description={kanban ? `${project.name} · Kanban: drag to set priority order` : `${project.name} · plan upcoming work by dragging issues into a sprint`}
-      actions={!kanban && <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>}
+      actions={!kanban && canPlan && <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>}
     >
       {issues.isLoading || sprints.isLoading ? (
         <div className="space-y-4">{[0, 1].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
+        <DndContext sensors={can('issue.edit', project.id) ? sensors : []} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
           onDragCancel={() => { reset(); setOverride(null) }}>
           <div className="space-y-4">
             {open.map((s) => (
@@ -248,7 +251,7 @@ export function BacklogPage() {
                 ids={sections[s.id] ?? []}
                 byId={byId}
                 onOpen={(i) => openIssue(i.key)}
-                onAdd={() => openNewIssue({ projectId: project.id, sprintId: s.id })}
+                onAdd={canCreate ? () => openNewIssue({ projectId: project.id, sprintId: s.id }) : undefined}
                 highlight={!!dragging && overSection === s.id && dragging.sprintId !== s.id}
               />
             ))}
@@ -259,7 +262,7 @@ export function BacklogPage() {
               ids={sections[BACKLOG] ?? []}
               byId={byId}
               onOpen={(i) => openIssue(i.key)}
-              onAdd={() => openNewIssue({ projectId: project.id })}
+              onAdd={canCreate ? () => openNewIssue({ projectId: project.id }) : undefined}
               highlight={!!dragging && overSection === BACKLOG && !!dragging.sprintId}
               footer={hiddenDone > 0 && (
                 <label className="ml-auto flex items-center gap-2 pr-2 text-xs text-fg-3">

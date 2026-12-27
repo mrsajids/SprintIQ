@@ -11,8 +11,9 @@ import { SprintDialogs, useDeleteSprint, type SprintDialogState } from './Sprint
 const TONE = { ACTIVE: 'success', PLANNED: 'neutral', COMPLETED: 'info' } as const
 const LABEL = { ACTIVE: 'Active', PLANNED: 'Planned', COMPLETED: 'Completed' } as const
 
-function SprintCard({ sprint, blocked, onDialog, onDelete, projectKey }: {
+function SprintCard({ sprint, blocked, onDialog, onDelete, projectKey, canPlan }: {
   sprint: Sprint
+  canPlan: boolean
   blocked: boolean
   onDialog: (state: SprintDialogState) => void
   onDelete: (sprint: Sprint) => void
@@ -38,20 +39,22 @@ function SprintCard({ sprint, blocked, onDialog, onDelete, projectKey }: {
           {sprint.status === 'ACTIVE' && (
             <>
               <Button size="xs" variant="secondary" asChild><Link to={`/p/${projectKey}/board`}>Board</Link></Button>
-              <Button size="xs" onClick={() => onDialog({ kind: 'complete', sprint })}><Flag />Complete</Button>
+              {canPlan && <Button size="xs" onClick={() => onDialog({ kind: 'complete', sprint })}><Flag />Complete</Button>}
             </>
           )}
-          {sprint.status === 'PLANNED' && (
+          {canPlan && sprint.status === 'PLANNED' && (
             <Button size="xs" variant="secondary" disabled={blocked} title={blocked ? 'Another sprint is active' : undefined}
               onClick={() => onDialog({ kind: 'start', sprint })}><Play />Start</Button>
           )}
-          <Menu>
-            <MenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`${sprint.name} actions`}><MoreHorizontal /></Button></MenuTrigger>
-            <MenuContent align="end" className="w-44">
-              <MenuItem onSelect={() => onDialog({ kind: 'edit', sprint })}><Pencil />Edit sprint</MenuItem>
-              {sprint.status === 'PLANNED' && <MenuItem danger onSelect={() => onDelete(sprint)}><Trash2 />Delete sprint</MenuItem>}
-            </MenuContent>
-          </Menu>
+          {canPlan && (
+            <Menu>
+              <MenuTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={`${sprint.name} actions`}><MoreHorizontal /></Button></MenuTrigger>
+              <MenuContent align="end" className="w-44">
+                <MenuItem onSelect={() => onDialog({ kind: 'edit', sprint })}><Pencil />Edit sprint</MenuItem>
+                {sprint.status === 'PLANNED' && <MenuItem danger onSelect={() => onDelete(sprint)}><Trash2 />Delete sprint</MenuItem>}
+              </MenuContent>
+            </Menu>
+          )}
         </div>
       </div>
       <div className="mt-4 flex items-center gap-4 text-xs text-fg-2 tabular">
@@ -66,7 +69,7 @@ function SprintCard({ sprint, blocked, onDialog, onDelete, projectKey }: {
 
 export function SprintsPage() {
   const { key } = useParams()
-  const { projects } = useShell()
+  const { projects, can } = useShell()
   const project = projects.find((p) => p.key === key)
   const sprints = useSprints(project?.id)
   const deleteSprint = useDeleteSprint(project)
@@ -77,6 +80,7 @@ export function SprintsPage() {
     return <EmptyState className="h-full" icon={<IterationCw />} title="No sprints in Kanban" description="This project uses continuous flow. Switch it to Scrum in project settings to plan sprints." />
 
   const list = sprints.data ?? []
+  const canPlan = can('sprint.manage', project.id)
   const active = list.some((s) => s.status === 'ACTIVE')
   const groups = [
     { title: 'Active', items: list.filter((s) => s.status === 'ACTIVE') },
@@ -88,20 +92,20 @@ export function SprintsPage() {
     <Page
       title="Sprints"
       description={`${project.name} · ${list.length} sprint${list.length === 1 ? '' : 's'}`}
-      actions={<Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>}
+      actions={canPlan && <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>}
     >
       {sprints.isLoading ? (
         <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
       ) : !list.length ? (
         <EmptyState icon={<IterationCw />} title="No sprints yet" description="Create a sprint, then drag issues into it from the backlog."
-          action={<Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>} />
+          action={canPlan && <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}><Plus />Create sprint</Button>} />
       ) : (
         <div className="space-y-6">
           {groups.map((g) => (
             <section key={g.title} aria-label={`${g.title} sprints`}>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-3">{g.title} · {g.items.length}</h2>
               <div className="space-y-3">
-                {g.items.map((s) => <SprintCard key={s.id} sprint={s} blocked={active} onDialog={setDialog} onDelete={deleteSprint} projectKey={project.key} />)}
+                {g.items.map((s) => <SprintCard key={s.id} sprint={s} blocked={active} onDialog={setDialog} onDelete={deleteSprint} projectKey={project.key} canPlan={canPlan} />)}
               </div>
             </section>
           ))}

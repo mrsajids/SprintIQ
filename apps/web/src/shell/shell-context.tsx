@@ -7,6 +7,7 @@ import { getWorkspaces, type WorkspaceSummary } from '@/features/workspaces'
 import { apiFetch } from '@/api'
 import type { ProjectSummary } from '@/features/projects'
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/app-config'
+import { useCan, type PermissionKey } from '@/features/team'
 
 interface ShellState {
   prefs: Preferences | undefined
@@ -27,6 +28,8 @@ interface ShellState {
   /** Opens an issue the way the user's "Open issues as" preference says. */
   openIssue: (key: string) => void
   closeIssue: () => void
+  /** Whether the user may do something (in a project, when given). Hides actions; the API enforces it. */
+  can: (key: PermissionKey, projectId?: string) => boolean
 }
 
 export interface NewIssueDefaults { projectId?: string; statusId?: string; typeId?: string; sprintId?: string }
@@ -88,6 +91,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [newIssue, setNewIssue] = useState<NewIssueDefaults | null>(null)
   const openNewIssue = useCallback((defaults: NewIssueDefaults = {}) => setNewIssue(defaults), [])
   const closeNewIssue = useCallback(() => setNewIssue(null), [])
+  const can = useCan(workspace?.id)
 
   const value: ShellState = {
     prefs,
@@ -104,6 +108,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     openIssueKey,
     openIssue,
     closeIssue,
+    can,
   }
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }

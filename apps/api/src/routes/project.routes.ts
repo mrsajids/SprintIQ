@@ -8,6 +8,7 @@ import {
     create as createSprintController,
     listByProject as listSprintsController,
 } from "../controllers/sprint.controller.js";
+import { addProjectMember, deleteProjectMember, patchProjectMember, projectMembers } from "../controllers/role.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
@@ -23,5 +24,9 @@ router.post("/:id/tasks", authMiddleware, createTaskController);
 router.get("/:id/board", authMiddleware, getBoardController);
 router.get("/:id/sprints", authMiddleware, listSprintsController);
 router.post("/:id/sprints", authMiddleware, createSprintController);
+router.get("/:id/members", authMiddleware, projectMembers);
+router.post("/:id/members", authMiddleware, addProjectMember);
+router.patch("/:id/members/:userId", authMiddleware, patchProjectMember);
+router.delete("/:id/members/:userId", authMiddleware, deleteProjectMember);
 
 export default router;
