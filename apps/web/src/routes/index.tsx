@@ -14,6 +14,7 @@ import { SprintsPage } from '@/screens/sprints/SprintsPage'
 import { TeamPage } from '@/screens/team/TeamPage'
 import { DashboardPage } from '@/screens/dashboard/DashboardPage'
 import { InvitePage } from '@/screens/invite/InvitePage'
+import { SettingsPage } from '@/screens/settings/SettingsPage'
 import { TimelinePage } from '@/screens/timeline/TimelinePage'
 import { ReportsPage } from '@/screens/reports/ReportsPage'
 import { ProjectMembersPage } from '@/screens/projects/ProjectMembersPage'
@@ -59,7 +60,7 @@ export const router = createBrowserRouter([
           { path: '/p/:key/members', element: <ProjectMembersPage /> },
           ...projectPages.map((id) => ({ path: `/p/:key/${id}`, element: page(id) })),
           { path: '/team', element: <TeamPage /> },
-          { path: '/settings', element: page('settings') },
+          { path: '/settings', element: <SettingsPage /> },
         ],
       },
     ],

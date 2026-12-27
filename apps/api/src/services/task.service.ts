@@ -12,6 +12,7 @@ import {
     getDefaultIssueTypeId,
     getInitialStatus,
     getStatusForCategory,
+    assertTransition,
 } from "./lookup.service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -365,6 +366,7 @@ export async function updateTask(userId: string, taskId: string, input: UpdateTa
 
         const status = await resolveStatus(tx, project.workflowId, input, refs.status);
         const statusChanged = status !== null && status.id !== before.statusId;
+        if (statusChanged) await assertTransition(tx, before.statusId, status);
 
         const data: Prisma.TaskUncheckedUpdateInput = {};
         const log: ActivityEntry[] = [];

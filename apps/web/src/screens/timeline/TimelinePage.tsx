@@ -10,6 +10,7 @@ import {
 import {
   Avatar, Button, Card, CardHeader, Dialog, DialogContent, EmptyState, Input, IssueTypeIcon, Skeleton, StatusIcon, Tabs, TabsList, TabsTrigger, Tooltip,
 } from '@/design/ui'
+import { useWorkspaceConfig } from '@/features/app-config'
 import { useShell } from '@/shell/shell-context'
 import { Page, formatDate } from '../common'
 
@@ -77,7 +78,7 @@ function buildRows(t: Timeline) {
 
 /* --------------------------------- Header --------------------------------- */
 
-function ticks(origin: number, days: number, zoom: Zoom) {
+function ticks(origin: number, days: number, zoom: Zoom, weekStart: number) {
   const top: { start: number; end: number; text: string }[] = []
   const bottom: { day: number; text: string }[] = []
   for (let d = origin; d < origin + days; d++) {
@@ -90,7 +91,7 @@ function ticks(origin: number, days: number, zoom: Zoom) {
       top.push({ start: d, end: origin + days, text })
     }
     if (zoom === 'week') bottom.push({ day: d, text: String(date.getUTCDate()) })
-    else if (zoom === 'month' && date.getUTCDay() === 1) bottom.push({ day: d, text: String(date.getUTCDate()) })
+    else if (zoom === 'month' && date.getUTCDay() === weekStart) bottom.push({ day: d, text: String(date.getUTCDate()) })
     else if (zoom === 'quarter' && first) bottom.push({ day: d, text: label(d, { month: 'short' }) })
   }
   return { top, bottom }
@@ -111,6 +112,8 @@ function Gantt({ data, projectId, zoom, canEdit, onOpen, onMilestone, scrollRef,
   today: number
 }) {
   const { workspace } = useShell()
+  const { data: config } = useWorkspaceConfig(workspace?.id)
+  const weekStart = config?.workspace.settings?.weekStartsOn ?? 1
   const reschedule = useRescheduleIssue(workspace?.id, projectId)
   const { rows } = useMemo(() => buildRows(data), [data])
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -121,12 +124,12 @@ function Gantt({ data, projectId, zoom, canEdit, onOpen, onMilestone, scrollRef,
   const points = [today, ...rows.flatMap((r) => (r.kind === 'group' || !r.span ? [] : r.span)), ...data.milestones.map((m) => toDay(m.date)),
     ...data.sprints.flatMap((s) => [toDay(s.startDate), toDay(s.endDate)])]
   let origin = Math.min(...points) - (zoom === 'quarter' ? 30 : 7)
-  if (zoom !== 'quarter') origin -= (dayDate(origin).getUTCDay() + 6) % 7 // a Monday
+  if (zoom !== 'quarter') origin -= (dayDate(origin).getUTCDay() - weekStart + 7) % 7 // the workspace's week start
   else origin -= dayDate(origin).getUTCDate() - 1 // the 1st
   const days = Math.max(Math.max(...points) + (zoom === 'quarter' ? 60 : 21) - origin, Math.ceil(1200 / dw))
   const W = days * dw
   const x = (d: number) => (d - origin) * dw
-  const { top, bottom } = useMemo(() => ticks(origin, days, zoom), [origin, days, zoom])
+  const { top, bottom } = useMemo(() => ticks(origin, days, zoom, weekStart), [origin, days, zoom, weekStart])
 
   const spanFor = (id: string, span: [number, number]): [number, number] => {
     if (drag?.id === id) {

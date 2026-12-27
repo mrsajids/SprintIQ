@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { assertTransition } from "./lookup.service.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { MAX_RANK_LENGTH, evenRanks, rankBetween } from "../lib/rank.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -60,11 +61,7 @@ export async function moveTask(userId: string, taskId: string, input: MoveTaskDa
                 select: { id: true, name: true, category: true },
             });
             if (!target) throw badRequest("Status does not belong to the project's workflow");
-            const allowed = await tx.workflowTransition.findMany({ where: { fromStatusId: task.statusId }, select: { toStatusId: true } });
-            if (allowed.length && !allowed.some((t) => t.toStatusId === target.id)) {
-                const from = await tx.workflowStatus.findUniqueOrThrow({ where: { id: task.statusId }, select: { name: true } });
-                throw badRequest(`The workflow does not allow moving from ${from.name} to ${target.name}`);
-            }
+            await assertTransition(tx, task.statusId, target);
             statusId = target.id;
             data.statusId = target.id;
             data.completedAt = target.category === "DONE" ? new Date() : null;

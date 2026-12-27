@@ -11,6 +11,7 @@ import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireWorkspacePermission, workspaceMemberMiddleware } from "../middleware/workspace.middleware.js";
 import { PERM } from "../services/access.service.js";
 import { create as createRole, roles } from "../controllers/role.controller.js";
+import { addIssueType, addPriority, orderIssueTypes, orderPriorities, patchSettings } from "../controllers/config.controller.js";
 import { dashboard } from "../controllers/dashboard.controller.js";
 import { count as unreadNotifications, list as notifications, readAll as readAllNotifications } from "../controllers/notification.controller.js";
 import { deleteMember, invitations, invite as inviteByEmail, members, patchMember } from "../controllers/member.controller.js";
@@ -37,5 +38,10 @@ router.get("/:id/issues", authMiddleware, workspaceMemberMiddleware, listIssues)
 router.get("/:id/issues/:key", authMiddleware, workspaceMemberMiddleware, getByKey);
 router.get("/:id/labels", authMiddleware, workspaceMemberMiddleware, labels);
 router.post("/:id/labels", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.issueEdit), addLabel);
+router.patch("/:id/settings", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.memberManage), patchSettings);
+router.post("/:id/issue-types", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.workflowEdit), addIssueType);
+router.put("/:id/issue-types/order", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.workflowEdit), orderIssueTypes);
+router.post("/:id/priorities", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.workflowEdit), addPriority);
+router.put("/:id/priorities/order", authMiddleware, workspaceMemberMiddleware, requireWorkspacePermission(PERM.workflowEdit), orderPriorities);
 
 export default router;
