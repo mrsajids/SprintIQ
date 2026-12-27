@@ -1,6 +1,6 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { CircleDot, SearchX } from 'lucide-react'
-import { Badge, Button, EmptyState } from '@/design/ui'
+import { Badge, EmptyState } from '@/design/ui'
 import { ALL_NAV } from './nav'
 import { useShell } from './shell-context'
 
@@ -27,11 +27,6 @@ export function PlaceholderPage({ id }: { id: string }) {
           icon={<Icon />}
           title="Coming soon"
           description={`This screen is built in Phase ${entry?.phase ?? 3}. The navigation, theme and workspace switching around it already work.`}
-          action={
-            project && id === 'board' ? (
-              <Button asChild variant="secondary" size="sm"><Link to={`/projects/${project.id}`}>Open the current board</Link></Button>
-            ) : undefined
-          }
         />
       </div>
     </div>

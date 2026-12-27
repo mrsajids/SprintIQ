@@ -29,7 +29,7 @@ interface ShellState {
   closeIssue: () => void
 }
 
-export interface NewIssueDefaults { projectId?: string; statusId?: string; typeId?: string }
+export interface NewIssueDefaults { projectId?: string; statusId?: string; typeId?: string; sprintId?: string }
 
 const ShellContext = createContext<ShellState | null>(null)
 

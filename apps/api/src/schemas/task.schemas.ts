@@ -99,3 +99,19 @@ export const createLabelSchema = z.object({
 export type CreateTaskData = z.infer<typeof createTaskSchema>;
 export type UpdateTaskData = z.infer<typeof updateTaskSchema>;
 export type ListIssuesQuery = z.infer<typeof listIssuesSchema>;
+
+/**
+ * PATCH /tasks/:id/move. `beforeId` / `afterId` are the issues that should end up
+ * directly above / below the moved one (either may be null at a list end; omit both
+ * to keep the current position).
+ */
+export const moveTaskSchema = z
+    .object({
+        statusId: id("Invalid status ID").optional(),
+        sprintId: optionalId(INVALID_SPRINT_ID),
+        beforeId: id("Invalid beforeId").nullish(),
+        afterId: id("Invalid afterId").nullish(),
+    })
+    .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to move");
+
+export type MoveTaskData = z.infer<typeof moveTaskSchema>;

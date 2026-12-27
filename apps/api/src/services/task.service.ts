@@ -20,7 +20,7 @@ type Tx = Prisma.TransactionClient;
 
 const person = { select: { id: true, name: true, avatarColor: true } } as const;
 
-const issueInclude = {
+export const issueInclude = {
     project: { select: { key: true } },
     status: { select: { id: true, name: true, category: true, color: true } },
     type: { select: { id: true, name: true, icon: true, color: true, level: true } },
@@ -47,7 +47,7 @@ type DetailRow = Prisma.TaskGetPayload<{ include: typeof detailInclude }>;
  * API shape of an issue. `status` is still the legacy name the classic web app
  * reads; the configurable status travels as `statusId` / `statusName` / `statusCategory`.
  */
-function toIssueDto({ status, project, labels, parent, epic, _count, ...task }: IssueRow) {
+export function toIssueDto({ status, project, labels, parent, epic, _count, ...task }: IssueRow) {
     const ref = (t: { id: string; number: number; title: string } | null) =>
         t && { ...t, key: `${project.key}-${t.number}` };
     return {

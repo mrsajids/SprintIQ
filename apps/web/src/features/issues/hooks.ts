@@ -1,10 +1,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/api'
 import { qk } from '@/lib/query'
-import type { ActivityRow, Comment, CreateIssueInput, Issue, IssueDetail, IssueFilters, IssuePage, SprintRow, UpdateIssueInput } from './types'
+import type {
+  ActivityRow, Comment, CreateIssueInput, Issue, IssueDetail, IssueFilters, IssuePage, MoveIssueInput, MoveResult, Sprint, UpdateIssueInput,
+} from './types'
 
-function toQuery(filters: IssueFilters, cursor?: string) {
-  const params = new URLSearchParams({ limit: '100' })
+function toQuery(filters: IssueFilters, cursor?: string, limit = 100) {
+  const params = new URLSearchParams({ limit: String(limit) })
   for (const [key, value] of Object.entries(filters)) {
     if (Array.isArray(value) ? value.length : value) params.set(key, Array.isArray(value) ? value.join(',') : value)
   }
@@ -95,11 +97,47 @@ export function useActivity(taskId: string | undefined) {
   })
 }
 
+export const sprintsKey = (projectId: string) => ['projects', projectId, 'sprints'] as const
+
+/** Active, then planned, then completed; each with counts and points. */
 export function useSprints(projectId: string | undefined) {
   return useQuery({
-    queryKey: ['projects', projectId ?? '', 'sprints'],
-    queryFn: () => apiFetch<SprintRow[]>(`/projects/${projectId}/sprints`),
+    queryKey: sprintsKey(projectId ?? ''),
+    queryFn: () => apiFetch<Sprint[]>(`/projects/${projectId}/sprints`),
     enabled: !!projectId,
+  })
+}
+
+/** Every matching issue in one list (a board needs all its cards), in rank order. */
+export function useAllIssues(workspaceId: string | undefined, filters: IssueFilters, enabled = true) {
+  return useQuery({
+    queryKey: [...qk.issues(workspaceId ?? '', filters), 'all'],
+    queryFn: async () => {
+      const items: Issue[] = []
+      let cursor: string | undefined
+      do {
+        const page = await apiFetch<IssuePage>(`/workspaces/${workspaceId}/issues?${toQuery({ ...filters }, cursor, 200)}`)
+        items.push(...page.items)
+        cursor = page.nextCursor ?? undefined
+      } while (cursor && items.length < 5000)
+      return items
+    },
+    enabled: !!workspaceId && enabled,
+  })
+}
+
+/** Status, sprint and position in one request; refreshes boards, lists, details and sprints. */
+export function useMoveIssue(workspaceId: string | undefined) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...body }: MoveIssueInput) => apiFetch<MoveResult>(`/tasks/${id}/move`, { method: 'PATCH', body: JSON.stringify(body) }),
+    onSettled: (result) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issues'] }),
+        client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issue'] }),
+        client.invalidateQueries({ queryKey: ['projects'] }),
+        result && client.invalidateQueries({ queryKey: activityKey(result.issue.id) }),
+      ]),
   })
 }
 
@@ -124,4 +162,34 @@ export function useCommentActions(workspaceId: string | undefined, taskId: strin
     onSuccess: done,
   })
   return { add, edit, remove }
+}
+
+/* -------------------------------- Sprints -------------------------------- */
+
+export interface SprintInput { name?: string; goal?: string | null; startDate?: string | null; endDate?: string | null }
+export type CompleteTarget = 'backlog' | 'next' | (string & {})
+
+/** Create, edit, delete, start and complete sprints of one project; each refreshes sprints and issues. */
+export function useSprintActions(workspaceId: string | undefined, projectId: string | undefined) {
+  const client = useQueryClient()
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: sprintsKey(projectId ?? '') }),
+      client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issues'] }),
+      client.invalidateQueries({ queryKey: ['workspaces', workspaceId ?? '', 'issue'] }),
+    ])
+  const send = <T,>(path: string, method: string, body?: unknown) =>
+    apiFetch<T>(path, { method, ...(body !== undefined && { body: JSON.stringify(body) }) })
+
+  return {
+    create: useMutation({ mutationFn: (input: SprintInput) => send<Sprint>(`/projects/${projectId}/sprints`, 'POST', input), onSuccess: refresh }),
+    update: useMutation({ mutationFn: ({ id, ...input }: SprintInput & { id: string }) => send<Sprint>(`/sprints/${id}`, 'PATCH', input), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: string) => send<{ movedToBacklog: number }>(`/sprints/${id}`, 'DELETE'), onSuccess: refresh }),
+    start: useMutation({ mutationFn: ({ id, ...input }: SprintInput & { id: string }) => send<Sprint>(`/sprints/${id}/start`, 'POST', input), onSuccess: refresh }),
+    complete: useMutation({
+      mutationFn: ({ id, moveTo }: { id: string; moveTo: CompleteTarget }) =>
+        send<{ sprint: Sprint; moved: number; movedTo: string | null }>(`/sprints/${id}/complete`, 'POST', { moveTo }),
+      onSuccess: refresh,
+    }),
+  }
 }

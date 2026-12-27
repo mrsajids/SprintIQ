@@ -62,7 +62,7 @@ export function Navbar() {
           <ThemeToggle variant="minimal" />
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
-              <Link to="/app">
+              <Link to="/dashboard">
                 <Button size="sm" className="font-semibold text-xs gap-1.5 shadow-xs shadow-primary/20 cursor-pointer">
                   <KanbanSquare className="w-3.5 h-3.5" />
                   <span>Dashboard ({user?.name?.split(' ')[0] || 'Workspace'})</span>
@@ -127,7 +127,7 @@ export function Navbar() {
           <div className="pt-3 border-t border-border flex flex-col gap-2.5">
             {isAuthenticated ? (
               <>
-                <Link to="/app" onClick={() => setMobileMenuOpen(false)}>
+                <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)}>
                   <Button className="w-full justify-center gap-1.5">
                     <KanbanSquare className="w-4 h-4" />
                     <span>Go to Dashboard</span>

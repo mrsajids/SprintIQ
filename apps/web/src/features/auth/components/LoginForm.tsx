@@ -105,7 +105,7 @@ export function LoginForm() {
         description: 'Redirecting to your SprintIQ workspace...',
       })
 
-      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/app'
+      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/dashboard'
       setTimeout(() => {
         navigate(fromPath, { replace: true })
       }, 600)
