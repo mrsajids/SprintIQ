@@ -15,38 +15,27 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { SprintIQLogo } from '@/components/common/SprintIQLogo'
 import { ForgotPasswordDialog } from './ForgotPasswordDialog'
+import { GoogleSignIn } from './GoogleSignIn'
+import { getReturnPath } from '../utils/returnPath'
 import { useAuth } from '@/features/auth'
+import { ApiError } from '@/api'
 import { toast } from 'sonner'
 import { Eye, EyeOff, Mail, Lock, Loader2 } from 'lucide-react'
 
-// Official Google 4-Color SVG Icon
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.97 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-      />
-    </svg>
-  )
+// Why a Google sign-in came back here (set by the API as ?error=).
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_unverified: "Google hasn't verified that email address, so it can't be used to sign in.",
+  google_conflict: 'That email is already linked to a different Google account.',
+  google_unavailable: "Google sign-in isn't set up on this server.",
+  google_failed: "Google sign-in didn't work. Please try again.",
 }
 
 export function LoginForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { login } = useAuth()
+  const returnPath = getReturnPath(location.state)
 
   // Form State
   const [email, setEmail] = useState('')
@@ -59,10 +48,12 @@ export function LoginForm() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
 
   // Persistent System Warning (shadcn Alert)
-  const [systemAlert, setSystemAlert] = useState<string | null>(null)
+  const [systemAlert, setSystemAlert] = useState<string | null>(() => {
+    const error = new URLSearchParams(location.search).get('error')
+    return error && (GOOGLE_ERRORS[error] ?? GOOGLE_ERRORS.google_failed)
+  })
 
   const [isEmailLoading, setIsEmailLoading] = useState(false)
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
 
   // Forgot Password Dialog
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
@@ -105,14 +96,17 @@ export function LoginForm() {
         description: 'Redirecting to your SprintIQ workspace...',
       })
 
-      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/dashboard'
       setTimeout(() => {
-        navigate(fromPath, { replace: true })
+        navigate(returnPath, { replace: true })
       }, 600)
     } catch (err) {
+      if (err instanceof ApiError && err.data?.code === 'EMAIL_NOT_CONFIRMED') {
+        setSystemAlert(err.message)
+        return
+      }
       const message =
         err instanceof Error ? err.message : 'Invalid email or password. Please try again.'
-      toast.error('Authentication Failed', {
+      toast.error(err instanceof ApiError && err.status === 503 ? 'Email not sent' : 'Authentication Failed', {
         description: message,
       })
     } finally {
@@ -120,19 +114,7 @@ export function LoginForm() {
     }
   }
 
-  const handleGoogleLogin = () => {
-    setIsGoogleLoading(true)
-
-    setTimeout(() => {
-      setIsGoogleLoading(false)
-      setSystemAlert('Google OAuth is currently scheduled for the next release. Please use work email & password.')
-      toast.info('Google OAuth Notice', {
-        description: 'Please sign in using your work email & password.',
-      })
-    }, 600)
-  }
-
-  const isFormDisabled = isEmailLoading || isGoogleLoading
+  const isFormDisabled = isEmailLoading
 
   return (
     <>
@@ -161,31 +143,7 @@ export function LoginForm() {
             </Alert>
           )}
 
-          {/* Primary OAuth Action */}
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="w-full font-medium h-10 border-border/80 hover:bg-accent/60 transition-all gap-2.5 cursor-pointer"
-            onClick={handleGoogleLogin}
-            disabled={isFormDisabled}
-          >
-            {isGoogleLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-            ) : (
-              <GoogleIcon className="w-4 h-4" />
-            )}
-            <span>Continue with Google</span>
-          </Button>
-
-          {/* Separator with label */}
-          <div className="relative flex py-2 items-center text-xs uppercase">
-            <div className="grow border-t border-border" />
-            <span className="shrink-0 mx-3 text-muted-foreground font-medium text-[11px] tracking-wider uppercase">
-              or continue with email
-            </span>
-            <div className="grow border-t border-border" />
-          </div>
+          <GoogleSignIn next={returnPath} label="or continue with email" disabled={isEmailLoading} />
 
           {/* Email + Password Form */}
           <form onSubmit={handleEmailSubmit} className="space-y-4" noValidate>

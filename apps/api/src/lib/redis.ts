@@ -31,4 +31,13 @@ export async function connectRedis() {
   }
 }
 
+/**
+ * Reads a key and deletes it in one step, so a one-time token can't be used twice.
+ * (GETDEL does this too, but only from Redis 6.2.)
+ */
+export async function takeKey(key: string): Promise<string | null> {
+  const [value] = await client.multi().get(key).del(key).execTyped();
+  return value;
+}
+
 export default client;

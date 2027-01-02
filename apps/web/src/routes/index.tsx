@@ -3,6 +3,9 @@ import { PrivateRoute } from './PrivateRoute'
 import LandingPage from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import SignupPage from '@/pages/SignupPage'
+import VerifyEmailPage from '@/pages/VerifyEmailPage'
+import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import GoogleReturnPage from '@/pages/GoogleReturnPage'
 import { AppShell } from '@/shell/AppShell'
 import { PlaceholderPage } from '@/shell/PlaceholderPage'
 import { ProjectsPage } from '@/screens/projects/ProjectsPage'
@@ -35,6 +38,11 @@ export const router = createBrowserRouter([
     path: '/signup',
     element: <SignupPage />,
   },
+  // Opened from emails; the token is in the URL fragment.
+  { path: '/verify-email', element: <VerifyEmailPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  // Where the API sends the browser after signing in with Google.
+  { path: '/auth/google', element: <GoogleReturnPage /> },
   // Public: shows the invitation signed out, accepts it signed in.
   { path: '/invite/:token', element: <InvitePage /> },
   {

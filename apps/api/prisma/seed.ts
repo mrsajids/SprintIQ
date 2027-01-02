@@ -106,7 +106,7 @@ async function main() {
     const users = {} as Record<UserKey, string>;
     for (const u of USERS) {
         const row = await prisma.user.create({
-            data: { name: u.name, email: u.email, title: u.title, avatarColor: u.avatarColor, passwordHash },
+            data: { name: u.name, email: u.email, title: u.title, avatarColor: u.avatarColor, passwordHash, emailVerifiedAt: new Date() },
         });
         users[u.key] = row.id;
     }

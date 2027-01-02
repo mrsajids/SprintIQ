@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from 'sonner'
+import { requestPasswordReset } from '../services'
 import { Mail, CheckCircle2, ArrowLeft, Loader2 } from 'lucide-react'
 
 interface ForgotPasswordDialogProps {
@@ -48,14 +48,14 @@ function ForgotPasswordContent({
 
     setIsLoading(true)
 
-    // Simulate API request to send reset link
-    setTimeout(() => {
-      setIsLoading(false)
+    try {
+      await requestPasswordReset(email)
       setIsSuccess(true)
-      toast.success('Reset Link Sent', {
-        description: `We've sent password reset instructions to ${email}`,
-      })
-    }, 800)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -70,13 +70,13 @@ function ForgotPasswordContent({
               Check your inbox
             </DialogTitle>
             <DialogDescription className="text-center mt-2">
-              We've sent a password reset link to <br />
-              <span className="font-semibold text-foreground">{email}</span>
+              If <span className="font-semibold text-foreground">{email.trim()}</span> has an account,
+              we've sent it a link to choose a new password.
             </DialogDescription>
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Didn't receive the email? Check your spam folder or try again in 60 seconds.
+            The link works for 1 hour. If it doesn't arrive in a few minutes, check your spam folder.
           </p>
 
           <DialogFooter className="sm:justify-center mt-6">

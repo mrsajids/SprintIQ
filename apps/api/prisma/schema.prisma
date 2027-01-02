@@ -102,13 +102,17 @@ enum NotificationType {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model User {
-  id           String  @id @default(cuid())
-  name         String
-  email        String  @unique
-  passwordHash String
-  title        String?
-  avatarColor  String?
-  timezone     String?
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  /// Null for accounts created with Google that never set a password.
+  passwordHash    String?
+  googleId        String?   @unique
+  /// Null for accounts created before email confirmation existed.
+  emailVerifiedAt DateTime?
+  title           String?
+  avatarColor     String?
+  timezone        String?
 
   memberships        WorkspaceMember[]
   projectMemberships ProjectMember[]

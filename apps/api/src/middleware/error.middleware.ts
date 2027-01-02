@@ -18,7 +18,7 @@ export function errorHandler(
     _next: NextFunction
 ) {
     if (error instanceof AppError) {
-        return res.status(error.status).json({ message: error.message });
+        return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }) });
     }
 
     // Malformed JSON body rejected by express.json().

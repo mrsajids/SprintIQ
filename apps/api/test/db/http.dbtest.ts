@@ -3,10 +3,17 @@
 // Needs Redis for refresh tokens, like the API itself; skipped with a note when Redis is down.
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Email } from "../../src/lib/mailer.js";
 import app from "../../src/app.js";
 import prisma from "../../src/lib/prisma.js";
 import redis, { connectRedis } from "../../src/lib/redis.js";
+
+const sent = vi.hoisted(() => [] as Email[]);
+vi.mock("../../src/lib/mailer.js", () => ({
+    canSendEmail: () => true,
+    sendEmail: async (email: Email) => void sent.push(email),
+}));
 
 const redisUp = await connectRedis().then(() => true, () => false);
 if (!redisUp) console.warn("[http.dbtest] Redis is not reachable: HTTP tests skipped");
@@ -27,8 +34,18 @@ const get = (path: string, token?: string) => call("GET", path, { token });
 const post = (path: string, body: unknown, token?: string) => call("POST", path, { token, body });
 const patch = (path: string, body: unknown, token?: string) => call("PATCH", path, { token, body });
 
+/** Signs up and follows the emailed link, which signs in. */
+async function signup(name: string, email: string): Promise<Res> {
+    await post("/auth/register", { name, email, password: "Secret123!" });
+    const token = /#token=(\w+)/.exec(sent.at(-1)!.text)![1];
+    return post("/auth/verify-email", { token });
+}
+
 beforeAll(async () => {
     if (!redisUp) return;
+    // Email counters left by an earlier run.
+    const counters = await redis.keys("auth:email-count:*@http.test");
+    if (counters.length) await redis.del(counters);
     server = app.listen(0);
     await new Promise((r) => server.once("listening", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -44,10 +61,9 @@ describe.skipIf(!redisUp)("HTTP: auth", () => {
     it("registers, logs in, refreshes, logs out, and guards routes", async () => {
         expect((await get("/health")).body).toEqual({ status: "ok" });
         expect((await post("/auth/register", { name: "A", email: "not-an-email", password: "x" })).status).toBe(400);
-        const reg = await post("/auth/register", { name: "Ada", email: "Ada@Http.test", password: "Secret123!" });
+        const reg = await signup("Ada", "Ada@Http.test");
         expect(reg.status).toBe(201);
         expect(reg.body.user.email).toBe("ada@http.test");
-        expect((await post("/auth/register", { name: "Ada", email: "ada@http.test", password: "Secret123!" })).status).toBe(409);
 
         expect((await post("/auth/login", { email: "ada@http.test", password: "wrong" })).status).toBe(401);
         expect((await post("/auth/login", {})).status).toBe(400);
@@ -76,12 +92,8 @@ describe.skipIf(!redisUp)("HTTP: workspace, projects, issues, sprints, team", ()
 
     beforeAll(async () => {
         if (!redisUp) return;
-        const signup = async (name: string, email: string) => {
-            await post("/auth/register", { name, email, password: "Secret123!" });
-            return (await post("/auth/login", { email, password: "Secret123!" })).body.accessToken as string;
-        };
-        owner = await signup("Owner", "owner@http.test");
-        member = await signup("Member", "member@http.test");
+        owner = (await signup("Owner", "owner@http.test")).body.accessToken;
+        member = (await signup("Member", "member@http.test")).body.accessToken;
     });
 
     it("creates a workspace and reads its config", async () => {
