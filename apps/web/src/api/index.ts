@@ -21,6 +21,7 @@ export interface ApiErrorResponse {
   message?: string
   error?: string
   status?: number
+  code?: string
 }
 
 export class ApiError extends Error {
@@ -80,11 +81,7 @@ export async function apiFetch<T>(
   }
 
   // Handle Token Expiry & Automatic Refresh on 401
-  const isAuthEndpoint =
-    path.includes('/auth/login') ||
-    path.includes('/auth/register') ||
-    path.includes('/auth/refresh') ||
-    path.includes('/auth/logout')
+  const isAuthEndpoint = path.startsWith('/auth/')
 
   if (response.status === 401 && retryOn401 && !isAuthEndpoint) {
     const refreshToken = getStoredRefreshToken()

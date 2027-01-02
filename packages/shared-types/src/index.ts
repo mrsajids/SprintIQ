@@ -129,12 +129,23 @@ export interface RegisterRequest {
     name: string;
     email: string;
     password: string;
+    /** Path in the web app to open after the email is confirmed. */
+    next?: string;
 }
 export type RegisterPayload = RegisterRequest;
 
+/** The account is created once the emailed link is used. */
 export interface RegisterResponse {
     message: string;
-    user: User;
+}
+
+/** A new session from an email link or Google, and where to go next. */
+export interface SignInResult extends LoginResponse {
+    next: string | null;
+}
+
+export interface AuthProvidersResponse {
+    google: boolean;
 }
 
 export interface LoginRequest {

@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type {
   AuthUser,
   AuthContextType,
@@ -25,6 +26,7 @@ import {
 const AuthContext = createContext<AuthContextType | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser())
   const [accessToken, setAccessToken] = useState<string | null>(() => getStoredAccessToken())
   const [refreshToken, setRefreshToken] = useState<string | null>(() => getStoredRefreshToken())
@@ -74,39 +76,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
   }, [])
 
+  const adoptSession = useCallback((session: LoginResponse) => {
+    // Data cached for whoever was signed in before must not show up for this user.
+    queryClient.clear()
+    saveAuthSession(session.user, session.accessToken, session.refreshToken)
+    setUser(session.user)
+    setAccessToken(session.accessToken)
+    setRefreshToken(session.refreshToken)
+  }, [queryClient])
+
   // Login handler
   const login = useCallback(async (payload: LoginPayload): Promise<LoginResponse> => {
     setError(null)
     try {
       const res = await loginUser(payload)
-      saveAuthSession(res.user, res.accessToken, res.refreshToken)
-      setUser(res.user)
-      setAccessToken(res.accessToken)
-      setRefreshToken(res.refreshToken)
+      adoptSession(res)
       return res
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Login failed. Please check credentials.'
       setError(message)
       throw err
     }
-  }, [])
+  }, [adoptSession])
 
-  // Register handler
+  // Register handler. Nobody is signed in until the email is confirmed.
   const register = useCallback(async (payload: RegisterPayload): Promise<RegisterResponse> => {
     setError(null)
     try {
-      const res = await registerUser(payload)
-      // Auto-login after successful registration if desired
-      try {
-        const loginRes = await loginUser({ email: payload.email, password: payload.password })
-        saveAuthSession(loginRes.user, loginRes.accessToken, loginRes.refreshToken)
-        setUser(loginRes.user)
-        setAccessToken(loginRes.accessToken)
-        setRefreshToken(loginRes.refreshToken)
-      } catch {
-        // Fallback: registration succeeded, user can log in
-      }
-      return res
+      return await registerUser(payload)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Registration failed.'
       setError(message)
@@ -139,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error,
     login,
     register,
+    adoptSession,
     logout,
     clearError,
   }

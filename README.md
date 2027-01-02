@@ -87,6 +87,20 @@ REFRESH_TOKEN_EXPIRES_IN=604800
 > [!IMPORTANT]
 > The API server requires `JWT_ACCESS_SECRET` to start up.
 
+#### Email (sign-up confirmation and password reset)
+
+Nothing to set up for local development: with `SMTP_HOST` empty, the API prints each email, including its link, to its log.
+
+In production, set `APP_URL` to the site's address and `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `EMAIL_FROM` from any SMTP provider. Without them, sign-up and password reset are refused.
+
+#### Continue with Google
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), configure the OAuth consent screen, then create an **OAuth client ID** of type **Web application**.
+2. Add `<APP_URL>/api/auth/google/callback` as an authorized redirect URI, e.g. `http://localhost:5173/api/auth/google/callback`.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the API.
+
+The button stays hidden until both are set. The web app and `/api` must be served from one address, as they are with the Vite dev server.
+
 ---
 
 ### 2. Option A: Local Development Setup (Recommended)
